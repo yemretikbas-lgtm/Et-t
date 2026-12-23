@@ -13,7 +13,7 @@
 </head>
 <body>
 <header class="topbar">
-  <div><strong>Etüt Notları</strong><small>Rize AFAD saha kaydı</small></div>
+  <div><strong>Etüt Notları</strong><small>Rize AFAD saha kaydı, sürüm 0.3.0</small></div>
   <span id="netBadge" class="badge">Hazırlanıyor</span>
 </header>
 
@@ -42,6 +42,32 @@
       <button class="btn primary" id="saveBtn" type="button">Kaydet</button>
     </div>
 
+    <div class="tabs" role="tablist" aria-label="Etüt bölümleri">
+      <button type="button" role="tab" id="tab-olay" data-tab="olay" aria-controls="bolum-olay">Olay</button>
+      <button type="button" role="tab" id="tab-yer" data-tab="yer" aria-controls="bolum-yer">Yer</button>
+      <button type="button" role="tab" id="tab-bina" data-tab="bina" aria-controls="bolum-bina">Binalar</button>
+      <button type="button" role="tab" id="tab-not" data-tab="not" aria-controls="bolum-not">Not ve foto</button>
+    </div>
+
+    <div id="bolum-olay" role="tabpanel" aria-labelledby="tab-olay">
+    <div class="card form-card">
+      <h3>Afet türü</h3>
+      <div id="afetChips" class="chips top" role="group" aria-label="Afet türü"></div>
+    </div>
+    <div class="card form-card">
+      <h3>Tarihler</h3>
+      <div class="iki">
+        <div><label for="afetTarihi">Afet tarihi</label><input id="afetTarihi" type="date"></div>
+        <div><label for="etutTarihi">Etüt tarihi</label><input id="etutTarihi" type="date"></div>
+      </div>
+    </div>
+    <div class="card form-card">
+      <div class="row"><h3>Ekip arkadaşları</h3><b id="ekipOzet" class="total"></b></div>
+      <div id="ekipList"></div>
+    </div>
+    </div>
+
+    <div id="bolum-yer" role="tabpanel" aria-labelledby="tab-yer">
     <div class="card form-card">
       <div class="row"><h3>Konum ve AMB</h3><button type="button" class="btn secondary small" id="gpsBtn">Konumu yenile</button></div>
       <button type="button" id="ambResult" class="amb-result"></button>
@@ -51,30 +77,32 @@
 
     <div class="card form-card">
       <h3>Yer</h3>
-      <div class="label" id="ilceL">İlçe</div>
-      <div id="ilceChips" class="chips" role="group" aria-labelledby="ilceL"></div>
+      <div class="label">İlçe</div>
+      <button type="button" id="ilceBtn" class="picker"></button>
       <div class="label">Köy / mahalle</div>
       <button type="button" id="koyBtn" class="picker"></button>
     </div>
 
-    <div class="card form-card">
-      <h3>Kişi</h3>
-      <label for="adInput">Adı soyadı</label>
-      <input id="adInput" autocapitalize="words" autocomplete="off" enterkeyhint="next">
-      <label for="tcInput">T.C. kimlik no</label>
-      <input id="tcInput" inputmode="numeric" maxlength="11" autocomplete="off" aria-describedby="tcHint">
-      <p id="tcHint" class="hint"></p>
     </div>
 
+    <div id="bolum-bina" role="tabpanel" aria-labelledby="tab-bina">
     <div class="card form-card">
       <div class="row"><h3>Binalar</h3><b id="binaOzet" class="total"></b></div>
       <div class="row line"><span class="label">Bina sayısı</span><span id="binaStep" class="stepper"></span></div>
-      <div id="binaList"></div>
+      <div id="binaKutular" class="kutular" role="group" aria-label="Bina seç"></div>
+      <div id="binaDetay"></div>
     </div>
-
     <div class="card form-card">
       <h3>Olay nerede?</h3>
       <div id="olaySecim"></div>
+    </div>
+    </div>
+
+    <div id="bolum-not" role="tabpanel" aria-labelledby="tab-not">
+    <div class="card form-card">
+      <div class="row"><h3><label for="notInput">Saha notları</label></h3><button type="button" class="btn secondary small mic" id="micBtn" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="micYazi">Konuşarak yaz</span></button></div>
+      <textarea id="notInput" rows="5" placeholder="Yaz ya da konuş"></textarea>
+      <p id="micStatus" class="hint" role="status"></p>
     </div>
 
     <div class="card form-card">
@@ -85,13 +113,28 @@
       </div>
       <div id="photoGrid" class="photo-grid"></div>
     </div>
+    </div>
+    <button type="button" class="btn primary wide" id="ileriBtn"></button>
     <button type="button" class="btn danger wide" id="deleteBtn">Kaydı sil</button>
   </section>
 </main>
 
-<dialog id="koyDialog" class="sheet" aria-label="Köy veya mahalle seç">
-  <div class="sheet-head"><input id="koySearch" type="search" placeholder="Köy / mahalle ara" autocomplete="off" aria-label="Köy ara"><button type="button" class="btn ghost" data-close>Kapat</button></div>
+<dialog id="koyDialog" class="sheet" aria-labelledby="koyBaslik">
+  <h2 id="koyBaslik" tabindex="-1" autofocus></h2>
+  <div class="sheet-head"><input id="koySearch" type="search" placeholder="Köy / mahalle ara" aria-label="Köy / mahalle ara" autocomplete="off"><button type="button" class="btn ghost" data-close>Kapat</button></div>
   <div id="koyList" class="koy-list"></div>
+</dialog>
+
+<dialog id="kisiDialog" class="confirm" aria-labelledby="kisiBaslik">
+  <form id="kisiForm">
+    <h2 id="kisiBaslik"></h2>
+    <label for="adInput">Adı soyadı</label>
+    <input id="adInput" autocapitalize="words" autocomplete="off" enterkeyhint="next">
+    <label for="tcInput">T.C. kimlik no</label>
+    <input id="tcInput" inputmode="numeric" maxlength="11" autocomplete="off" aria-describedby="tcHint">
+    <p id="tcHint" class="hint"></p>
+    <div class="row"><button type="button" class="btn danger" id="kisiSil">Sil</button><button type="button" class="btn secondary" data-close>Vazgeç</button><button type="submit" class="btn primary">Kaydet</button></div>
+  </form>
 </dialog>
 
 <dialog id="confirmDialog" class="confirm">
@@ -112,6 +155,7 @@
 
 <div id="toast" class="toast" role="status"></div>
 <script src="./koyler.js"></script>
+<script src="./ekip.js"></script>
 <script src="./amb-verisi.js"></script>
 <script src="./amb.js"></script>
 <script src="./uygulama.js"></script>

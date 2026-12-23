@@ -1,11 +1,12 @@
-ETÜT NOTLARI v0.1.0 - KURULUM
+ETÜT NOTLARI v0.3.0 - KURULUM
 
 1. GitHub'da yeni ve boş bir depo aç (örnek ad: etut-notlari). Afet Saha Tespit deposuna yükleme.
 2. Bu klasördeki dosyaların tamamını deponun ana dizinine yükle. ZIP'in kendisini yükleme.
 3. Settings > Pages bölümünde kaynak olarak main dalını ve / (root) klasörünü seç.
 4. Oluşan https adresini telefonda aç, konum iznini ver ve "Ana Ekrana Ekle" de.
 
-İlk açılıştan sonra internetsiz çalışır. Harita altlığı internet ister, AMB sonucu istemez.
+İlk açılıştan sonra internetsiz çalışır. Harita altlığı ve düğmeyle konuşma internet ister, AMB sonucu istemez.
 Kayıtlar yalnızca o telefonda durur. Düzenli olarak "Yedekle" kullan.
 Yedek dosyasında TC numaraları ve fotoğraflar bulunur; depoya yükleme, güvenli yerde sakla.
 Dosyalarda değişiklik yapılınca sw.js içindeki sürüm numarası da artırılmalıdır.
+Ekip listesi ekip.js dosyasındadır. Depo herkese açıksa bu isimler de herkese açıktır.
