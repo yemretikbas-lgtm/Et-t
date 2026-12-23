@@ -13,7 +13,7 @@
 </head>
 <body>
 <header class="topbar">
-  <div><strong>Etüt Notları</strong><small>Rize AFAD saha kaydı, sürüm 0.3.0</small></div>
+  <div><strong>Etüt Notları</strong><small>Rize AFAD saha kaydı, sürüm 0.5.0</small></div>
   <span id="netBadge" class="badge">Hazırlanıyor</span>
 </header>
 
@@ -23,14 +23,22 @@
       <div><h1 id="countTitle">0 etüt</h1><p id="countSub">Henüz kayıt yok.</p></div>
       <button class="btn primary big" id="newBtn" type="button">＋ Yeni etüt</button>
     </div>
-    <button class="card draft" id="draftBtn" type="button" hidden><b>Yarım kalan etüdün var</b><span id="draftText"></span></button>
+    
     <div class="tools">
       <button class="btn secondary" id="ambBtn" type="button">AMB haritası</button>
       <button class="btn secondary" id="backupBtn" type="button">Yedekle</button>
       <button class="btn secondary" id="restoreBtn" type="button">Yedekten al</button>
       <input id="restoreInput" type="file" accept="application/json,.json" hidden>
     </div>
-    <input id="searchInput" class="search" type="search" placeholder="İsim, TC veya köy ara" aria-label="Kayıtlarda ara">
+    <label for="ilceFiltre">İlçeye göre etütler</label>
+    <select id="ilceFiltre" aria-label="İlçeye göre filtrele"></select>
+    <div id="ilceOzet" class="ilce-ozet"></div>
+    <input id="searchInput" class="search" type="search" placeholder="İsim, TC, köy veya ada/parsel ara" aria-label="Kayıtlarda ara">
+    <div class="card form-card parsel-katman">
+      <div class="row"><b>Ada/parsel katmanı</b><button class="btn secondary small" id="parselImportBtn" type="button">Katman yükle</button></div>
+      <p id="parselLayerStatus" class="hint"></p>
+      <input id="parselInput" type="file" accept=".geojson,.json,application/geo+json,application/json" hidden>
+    </div>
     <div id="recordList" class="record-list"></div>
     <p id="emptyState" class="empty">Sahaya vardığında “Yeni etüt”e bas. Konum ve AMB sonucu kendiliğinden gelir.</p>
   </section>
@@ -73,8 +81,29 @@
       <button type="button" id="ambResult" class="amb-result"></button>
       <p id="gpsStatus" class="status" role="status"></p>
       <button type="button" class="btn secondary wide" id="pickBtn">Haritada göster / noktayı düzelt</button>
+      <p id="ambKaynakStatus" class="hint"></p>
+    </div>
+    <div class="card form-card">
+      <div class="row"><h3>Ada / Parsel</h3><button type="button" class="btn secondary small" id="parselSorguBtn">Katmandan sorgula</button></div>
+      <p id="parselStatus" class="status" role="status"></p>
+      <div id="parselAdaylar"></div>
+      <div class="iki"><div><label for="adaInput">Ada</label><input id="adaInput" inputmode="numeric" placeholder="Ada no"></div><div><label for="parselNoInput">Parsel</label><input id="parselNoInput" inputmode="numeric" placeholder="Parsel no"></div></div>
+      <button type="button" class="btn secondary wide" id="parselElleBtn">Doğrulanan ada/parseli kaydet</button>
+      <div class="photo-buttons"><button type="button" class="btn secondary" id="koorKopyala">Koordinatı kopyala</button><button type="button" class="btn secondary" id="tkgmBtn">TKGM Parsel Sorgu ↗</button></div>
+      <p class="hint">Yetkili WGS84 GeoJSON katmanıyla çevrimdışı eşleşir. TKGM/kurum kaydından sınır ve GPS doğruluğunu kontrol edin.</p>
     </div>
 
+    <div class="card form-card">
+      <h3>Afet / heyelan sınırı</h3>
+      <p id="alanStatus" class="status">Sahada gözlediğiniz yaklaşık sınırı işaretleyin.</p>
+      <div class="photo-buttons"><button type="button" class="btn secondary" id="alanBtn">Haritada sınır çiz</button><button type="button" class="btn secondary" id="kmlBtn">KML indir</button></div>
+      <p class="hint">Haritada hedefi kaydırıp her köşeyi ekleyin. KML dosyası Google Earth ile açılabilir.</p>
+      <label for="haritaKaynak">Uydu/ortofoto görsel kaynağı (isteğe bağlı)</label><input id="haritaKaynak" placeholder="Örn. kurum ortofotosu / Google Earth Pro">
+      <label for="haritaTarih">Görüntü tarihi / bilgisi</label><input id="haritaTarih" placeholder="Görüntü tarihi, varsa">
+      <label class="btn secondary filebtn">Görüntü ekle<input type="file" id="haritaInput" accept="image/jpeg,image/png"></label>
+      <div id="haritaOnizleme"></div>
+      <p class="hint">Kullanımına yetkiniz olan, atfı korunmuş görüntüyü ekleyin. Sınır çizilmeden heyelan alanı otomatik tahmin edilmez.</p>
+    </div>
     <div class="card form-card">
       <h3>Yer</h3>
       <div class="label">İlçe</div>
@@ -103,6 +132,8 @@
       <div class="row"><h3><label for="notInput">Saha notları</label></h3><button type="button" class="btn secondary small mic" id="micBtn" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="micYazi">Konuşarak yaz</span></button></div>
       <textarea id="notInput" rows="5" placeholder="Yaz ya da konuş"></textarea>
       <p id="micStatus" class="hint" role="status"></p>
+      <label for="teknikInput">Teknik değerlendirme ve öneriler (ekip tarafından doldurulur)</label>
+      <textarea id="teknikInput" rows="4" placeholder="Gözlem, değerlendirme ve önerilen tedbirler"></textarea>
     </div>
 
     <div class="card form-card">
@@ -115,6 +146,12 @@
     </div>
     </div>
     <button type="button" class="btn primary wide" id="ileriBtn"></button>
+    <div class="card form-card">
+      <h3>Word raporu</h3>
+      <label class="tc-opsiyon"><input id="tcRapor" type="checkbox"> Yetkili rapora T.C. kimlik numaralarını da ekle</label>
+      <button type="button" class="btn primary wide" id="wordBtn">Word raporu oluştur (.docx)</button>
+      <p class="hint">Fotoğraflar, bina/kat/oturan tablosu ve seçilen ekibin imza alanları; düzenlenebilir teknik taslak.</p>
+    </div>
     <button type="button" class="btn danger wide" id="deleteBtn">Kaydı sil</button>
   </section>
 </main>
@@ -150,6 +187,7 @@
     <div class="map-zoom"><button type="button" id="zoomIn" aria-label="Yakınlaştır">＋</button><button type="button" id="zoomOut" aria-label="Uzaklaştır">−</button></div>
     <a class="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
   </div>
+  <div class="map-foot" id="alanControls" hidden><button class="btn secondary" type="button" id="alanUndo">Geri</button><button class="btn secondary" type="button" id="alanClear">Temizle</button><button class="btn primary" type="button" id="alanAdd">Köşe ekle</button><button class="btn primary" type="button" id="alanSave">Sınırı kaydet</button></div>
   <div class="map-foot"><button type="button" class="btn secondary" id="mapGps">Konumuma git</button><button type="button" class="btn primary" id="mapUse">Bu noktayı kullan</button></div>
 </dialog>
 
@@ -157,7 +195,9 @@
 <script src="./koyler.js"></script>
 <script src="./ekip.js"></script>
 <script src="./amb-verisi.js"></script>
+<script src="./rapor.js"></script>
 <script src="./amb.js"></script>
+<script src="./parsel.js"></script>
 <script src="./uygulama.js"></script>
 </body>
 </html>

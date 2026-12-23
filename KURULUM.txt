@@ -1,12 +1,24 @@
-ETÜT NOTLARI v0.3.0 - KURULUM
+ETÜT NOTLARI v0.5.0 - KURULUM / GÜNCELLEME
 
-1. GitHub'da yeni ve boş bir depo aç (örnek ad: etut-notlari). Afet Saha Tespit deposuna yükleme.
-2. Bu klasördeki dosyaların tamamını deponun ana dizinine yükle. ZIP'in kendisini yükleme.
-3. Settings > Pages bölümünde kaynak olarak main dalını ve / (root) klasörünü seç.
-4. Oluşan https adresini telefonda aç, konum iznini ver ve "Ana Ekrana Ekle" de.
+1. MEVCUT TELEFONDA önce "Yedekle" ile yedeği güvenli konuma alın.
+2. Mevcut GitHub Pages deposunun ana dizinindeki dosyaları bu ZIP'ten çıkan dosyalarla güncelleyin. ZIP'in kendisini yüklemeyin. Başka bir depo/adres kullanırsanız tarayıcının yerel kayıtları otomatik taşınmaz; yedekten almanız gerekir.
+3. Aynı HTTPS adresinde açın; yeni çevrimdışı sürüm indirilir. IndexedDB adı korunmuştur; eski tek taslak kendi etüt kimliğine taşınır. İlk açılışta diğer açık sekmelerin kapatılması gerekebilir.
+4. Yeni etüt kendi taslağını oluşturur. Geri ile çıkınca ayrı saklanır; Kaydet yalnızca o etüdü kaydeder. İlçe seçicisi ve ilçe özetleriyle kayıtları/taslakları filtreleyin.
 
-İlk açılıştan sonra internetsiz çalışır. Harita altlığı ve düğmeyle konuşma internet ister, AMB sonucu istemez.
-Kayıtlar yalnızca o telefonda durur. Düzenli olarak "Yedekle" kullan.
-Yedek dosyasında TC numaraları ve fotoğraflar bulunur; depoya yükleme, güvenli yerde sakla.
-Dosyalarda değişiklik yapılınca sw.js içindeki sürüm numarası da artırılmalıdır.
-Ekip listesi ekip.js dosyasındadır. Depo herkese açıksa bu isimler de herkese açıktır.
+ADA/PARSEL:
+- Kurumunuzun kullanmaya yetkili olduğu parsel sınırlarını EPSG:4326 (WGS84, GeoJSON; konum sırası boylam/enlem) Polygon/MultiPolygon FeatureCollection formatında dışa aktarın. Her feature'da adaNo/parselNo (ada/parsel da desteklenir), tercihen ilce/mahalle alanları bulunmalıdır.
+- Ana ekranda "Katman yükle" ile dosyayı cihaza alın. Konum alınınca nokta parsel poligonlarıyla çevrimdışı eşleştirilir. GPS belirsizliği veya sınır yakınlığında adaylar gösterilir; doğrulamadan kesin sonuç saymayın.
+- Katman yoksa Yer > Ada/Parsel kısmından koordinatı kopyalayıp resmi TKGM Parsel Sorgu sayfasında sorgulayın, doğrulanan numaraları elle kaydedin. TKGM servislerine izinsiz doğrudan bağlantı kurulmaz. Resmî işlemlerde kurumca yetkili kayıt ve koordinat esastır.
+- Ada/parsel sonucu her etütte kaynak, zaman ve belirsizlik bilgisiyle saklanır. AMB yedekten yüklenirken kaydedilmiş tespit değiştirilmez. Önceki AMB kaydının sürümü bilinmiyorsa bu durum gösterilir.
+
+YEDEK / GİZLİLİK:
+- Kayıtlar ve taslaklar yalnızca bu cihazın tarayıcı depolamasındadır. Yedek hem tamamlanmış kayıtları hem ayrı taslakları içerir; katmanı başka cihazda tekrar yükleyin.
+- Yedekte kimlik bilgileri, konum ve fotoğraflar bulunabilir. GitHub'a, herkese açık yere veya yetkisiz servise yüklemeyin.
+- İlk açılıştan sonra internetsiz çalışır; harita altlığı ve konuşma tanıma internet gerektirebilir. Kurum katmanı ve AMB eşleştirmesi çevrimdışıdır.
+- Ekip listesi ekip.js dosyasındadır. Herkese açık depoda isimlerin de açık olacağını unutmayın.
+
+WORD RAPORU / AFET SINIRI:
+- Etüdün Yer sekmesinde "Haritada sınır çiz"e basın. Haritayı hedef çarpısının altına kaydırın, her köşe için "Köşe ekle"ye dokunun. En az üç köşeyi kaydedin; sınır kendi kendini kesmemelidir. "KML indir" ile nokta ve işaretli sınırı Google Earth Pro gibi destekleyen uygulamalarda açabilirsiniz. KML kişisel kimlik bilgisi içermez.
+- Google Earth Pro'da KML'yi açtıktan sonra kullanım koşullarına uygun olarak elde ettiğiniz, atıf bilgisi korunan harita görüntüsünü dışa aktarabilirsiniz. Ayrıca kurumunuzun izinli ortofotosunu ekleyebilirsiniz. Yer sekmesinde kaynağı ve tarihi girip JPG/PNG görüntü ekleyin. Google Earth görüntüsü izinsiz çekilmez; uydu görüntüsü yoksa rapora yalnızca nokta/sınır krokisi girer.
+- Not ve foto sekmesinde saha notlarını ve gerçek teknik değerlendirmenizi yazın. Program mevcut kayıtlardan düzenlenebilir .docx rapor taslağı oluşturur, ölçüm/jeoteknik hesap/hasar derecesi veya idari karar uydurmaz. Word raporunda bina-kat-konut-oturan tablosu, saha fotoğrafları, varsa krokisi ve görüntüsü ile ekip imza alanları bulunur. TC numarası varsayılan olarak rapora girmez; yalnızca yetkili ihtiyaç varsa işaretleyin.
+- Rapor, KML ve çizimler çevrimdışı hazırlanır. Gerçek saha belgelerini yetkisiz platformlara yüklemeyin. Rapor taslağı sorumlu mühendis tarafından kontrol edilmeden imzalanmamalıdır.

@@ -122,3 +122,14 @@ dialog{border:0;color:inherit}dialog::backdrop{background:#0b1f18aa}
 .toast.show{opacity:1}
 @media(max-width:350px){.yapilar{grid-template-columns:1fr 1fr}.tabs button{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
+#ilceFiltre{width:100%;min-height:48px;border-radius:12px;border:1px solid #bccac3;background:#fff;padding:10px;font:inherit}
+.ilce-ozet{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+.ilce-ozet .chip{min-height:40px;font-size:13px;padding:6px 9px}
+.grup-baslik{font-size:17px;color:var(--brand);margin:16px 2px 4px}
+.parsel-katman{margin-top:10px}.parsel-katman .hint{overflow-wrap:anywhere}
+#parselAdaylar .btn{margin-top:6px;text-align:left;white-space:normal}
+#parselStatus{overflow-wrap:anywhere}
+#alanControls{flex-wrap:wrap}
+#haritaOnizleme .harita-resim{display:block;max-width:100%;max-height:240px;object-fit:contain;margin:12px auto}
+.tc-opsiyon{display:flex;gap:9px;align-items:center;font-weight:500}
+.tc-opsiyon input{width:20px;height:20px;flex:none}

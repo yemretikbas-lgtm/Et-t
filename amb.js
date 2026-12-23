@@ -48,7 +48,7 @@ const AMB = (() => {
 
   // --- Harita: harita kaydırılır, seçilen nokta her zaman ortadaki işarettir. ---
   const $ = id => document.getElementById(id);
-  let z = 17, c = [40.52, 41.02], gps = null, secince = null, tiles = new Map();
+  let z = 17, c = [40.52, 41.02], gps = null, secince = null, tiles = new Map(), alanModu=false, alanNoktalar=[], alanKaydet=null;
   const px = (lon, lat) => {
     const n = 256 * 2 ** z, s = Math.sin(lat * Math.PI / 180);
     return [(lon + 180) / 360 * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n];
@@ -94,16 +94,23 @@ const AMB = (() => {
       const q = px(gps[0], gps[1]);
       g += `<circle cx="${q[0] - sol}" cy="${q[1] - ust}" r="8" fill="#1677ff" stroke="#fff" stroke-width="3"/>`;
     }
+    if(alanNoktalar.length){
+      const xy=alanNoktalar.map(q=>{const v=px(q[0],q[1]);return [v[0]-sol,v[1]-ust];});
+      g+=`<polyline points="${xy.map(q=>q.join(',')).join(' ')}${xy.length>=3?' '+xy[0].join(','):''}" fill="${xy.length>=3?'#e58b3044':'none'}" stroke="#e06b00" stroke-width="3"/>`;
+      g+=xy.map(q=>`<circle cx="${q[0]}" cy="${q[1]}" r="5" fill="#e06b00" stroke="#fff"/>`).join('');
+    }
     $('mapSvg').innerHTML = g;
-    yaz($('mapStatus'), kontrol(c[0], c[1], 0));
+    if(alanModu){$('mapStatus').className='amb-result';$('mapStatus').textContent=alanNoktalar.length+' köşe. Haritayı kaydırıp hedefe getir ve Köşe ekle.';}
+    else yaz($('mapStatus'), kontrol(c[0], c[1], 0));
   }
 
-  function ac({ nokta, konum, sec }) {
-    secince = sec || null;
+  function ac({ nokta, konum, sec, alan, onAlan }) {
+    secince = sec || null; alanModu=typeof onAlan==='function';alanKaydet=onAlan||null;alanNoktalar=(alan||[]).map(q=>[...q]);
+    $('alanControls').hidden=!alanModu;
     gps = konum || null;
     if (nokta) { c = [...nokta]; z = 17; } else z = 12;
     $('mapUse').hidden = !sec;
-    $('mapTitle').textContent = sec ? 'Noktayı evin üstüne getir' : 'AMB haritası';
+    $('mapTitle').textContent = alanModu?'Afet sınırını işaretle':sec?'Noktayı evin üstüne getir':'AMB haritası';
     $('mapDialog').showModal();
     ciz();
   }
@@ -137,6 +144,13 @@ const AMB = (() => {
   $('zoomIn').onclick = () => yakinlas(1);
   $('zoomOut').onclick = () => yakinlas(-1);
   $('mapUse').onclick = () => { secince?.(c[0], c[1]); $('mapDialog').close(); };
+  $('alanAdd').onclick=()=>{if(alanNoktalar.length<500&&!alanNoktalar.some(p=>Math.abs(p[0]-c[0])<1e-9&&Math.abs(p[1]-c[1])<1e-9))alanNoktalar.push([...c]);ciz();};
+  $('alanUndo').onclick=()=>{alanNoktalar.pop();ciz();};
+  $('alanClear').onclick=()=>{alanNoktalar=[];ciz();};
+  $('alanSave').onclick=()=>{
+    if(alanNoktalar.length&&!RAPOR.polygonGecerli(alanNoktalar)){ $('mapStatus').textContent='En az üç ayrı köşe seçin; sınır kendi kendini kesmemeli.';return; }
+    alanKaydet?.(alanNoktalar.map(p=>[...p])); $('mapDialog').close();
+  };
   addEventListener('resize', () => { if ($('mapDialog').open) ciz(); });
 
   return { kontrol, yaz, ac, git };
