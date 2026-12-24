@@ -1,7 +1,7 @@
 // Dosyalardan biri değişince SURUM artırılmalı; telefonlar yeni sürümü o zaman indirir.
 const ONEK = 'etut-notlari-';
-const SURUM = ONEK + 'v0.5.5';
-const DOSYALAR = ['./', './index.html', './stil.css', './koyler.js', './ekip.js', './amb-verisi.js', './rapor.js', './amb.js', './parsel.js', './uygulama.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const SURUM = ONEK + 'v0.5.6';
+const DOSYALAR = ['./', './index.html', './stil.css', './koyler.js', './ekip.js', './amb-verisi.js', './saha-harita.js', './rapor.js', './amb.js', './parsel.js', './uygulama.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => e.waitUntil(
   caches.open(SURUM).then(c => c.addAll(DOSYALAR.map(d => new Request(d, { cache: 'reload' })))).then(() => self.skipWaiting())

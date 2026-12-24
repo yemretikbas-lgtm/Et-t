@@ -48,6 +48,7 @@ const AMB = (() => {
 
   // --- Harita: harita kaydırılır, seçilen nokta her zaman ortadaki işarettir. ---
   const $ = id => document.getElementById(id);
+  let sahaVeri=null, ayarDegisince=null;
   let z = 18, c = [40.52, 41.02], gps = null, secince = null, tiles = new Map();
   let katman='yol', ayar=null, izleme=null, oturum=0, gpsSeri=0, ortala=false, pusula=null, pusulaIzin=false, pusulaDinliyor=false, pusulaTimer=null, yonMesaj='', gpsMesaj='';
   const gecersiz=v=>typeof v!=='number'||!Number.isFinite(v);
@@ -66,7 +67,7 @@ const AMB = (() => {
   }
   function tileUrl(z,x,y){
     const n=2**z; x=((x%n)+n)%n;
-    if(katman==='uydu'&&ayar?.provider==='maptiler')return 'https://api.maptiler.com/tiles/satellite-v2/'+z+'/'+x+'/'+y+'.jpg?key='+encodeURIComponent(ayar.key);
+    if(katman==='uydu'&&ayar?.provider==='maptiler')return 'https://api.maptiler.com/maps/hybrid-v4/256/'+z+'/'+x+'/'+y+'.png?key='+encodeURIComponent(ayar.key);
     if(katman==='uydu'&&ayar?.provider==='wms')return wmsUrl(ayar.url,ayar.layer,z,x,y);
     return 'https://tile.openstreetmap.org/'+z+'/'+x+'/'+y+'.png';
   }
@@ -86,7 +87,7 @@ const AMB = (() => {
   function katmanSec(k){katman=k==='uydu'&&ayar?'uydu':'yol';if(katman==='yol')z=Math.min(z,19);for(const im of tiles.values())im.remove();tiles.clear();katmanYazi();ciz();}
   function uyduPanel(){
     $('mapLayerPanel').hidden=false;$('mapLayerError').textContent='';
-    $('mapProvider').value=ayar?.provider||'maptiler';$('mapKey').value=ayar?.key||'';$('mapWmsUrl').value=ayar?.url||'';$('mapWmsLayer').value=ayar?.layer||'';$('mapWmsCredit').value=ayar?.credit||'';
+    $('mapProvider').value=ayar?.provider||'maptiler';$('mapKey').value=ayar?.key||'';$('mapWmsUrl').value=ayar?.url||'';$('mapWmsLayer').value=ayar?.layer||'';$('mapWmsCredit').value=ayar?.credit||'';$('mapWmsExport').checked=ayar?.exportAllowed===true;
     providerCiz();ciz();
   }
   function providerCiz(){const w=$('mapProvider').value==='wms';$('mapWmsSettings').hidden=!w;$('mapTilerSettings').hidden=w;}
@@ -100,13 +101,13 @@ const AMB = (() => {
       if($('mapProvider').value==='wms'){
         const raw=$('mapWmsUrl').value.trim(),layer=$('mapWmsLayer').value.trim(),credit=$('mapWmsCredit').value.trim();
         if(!layer||!credit)throw Error('Katman adı ve görüntü kaynağı gerekli.');
-        wmsUrl(raw,layer,10,1,1);a={provider:'wms',url:raw,layer,credit};
+        wmsUrl(raw,layer,10,1,1);a={provider:'wms',url:raw,layer,credit,exportAllowed:$('mapWmsExport').checked===true};
       }else{
         const key=$('mapKey').value.trim();if(!/^[A-Za-z0-9_-]{8,200}$/.test(key))throw Error('Geçerli bir MapTiler web API anahtarı girin.');
         a={provider:'maptiler',key};
       }
       if(!ayarSakla(a))throw Error('Bu cihaz ayarı saklayamadı.');
-      ayar=a;$('mapLayerPanel').hidden=true;$('mapKey').value='';katmanSec('uydu');
+      ayar=a;$('mapLayerPanel').hidden=true;$('mapKey').value='';katmanSec('uydu');ayarDegisince?.();
     }catch(x){$('mapLayerError').textContent=x.message;}
   };
   function ekranAcisi(){const a=window.screen?.orientation?.angle;return typeof a==='number'?a:typeof window.orientation==='number'?window.orientation:0;}
@@ -236,20 +237,20 @@ const AMB = (() => {
       d += 'Z';
     }
     let g = `<path d="${d}" fill="#d7272733" stroke="#c81f1f" stroke-width="2"/>`;
-    $('mapSvg').innerHTML = g;gpsCiz();
+    $('mapSvg').innerHTML = g; $('mapSahaSvg').innerHTML=sahaVeri?SAHA.symbols(SAHA.binalar(sahaVeri()),q=>{const t=px(q.boylam,q.enlem);return [t[0]-sol,t[1]-ust]}):'';gpsCiz();
     yaz($('mapStatus'), kontrol(c[0], c[1], 0));
   }
 
-  function ac({ nokta, konum, sec }) {
-    secince = sec || null;
+  function ac({ nokta, konum, sec, saha, onAyar, baslik, altlikAyar }) {
+    secince = sec || null;sahaVeri=saha||null;ayarDegisince=onAyar||null;
     konumKapat();ayar=ayarOku();katman=ayar?'uydu':'yol';for(const im of tiles.values())im.remove();tiles.clear();
     $('mapLayerPanel').hidden=true;katmanYazi();
     // Recorded location sets map center, never the live blue dot.
     if (nokta) { c = [...nokta]; z = 18; } else { z = 12;ortala=true; }
     $('mapUse').hidden = !sec;
-    $('mapTitle').textContent = sec?'Noktayı evin üstüne getir':'AMB haritası';
+    $('mapTitle').textContent = baslik||(sec?'Noktayı evin üstüne getir':'AMB haritası');
     $('mapDialog').showModal();
-    ciz();gpsIzle();
+    ciz();gpsIzle();if(altlikAyar&&!ayar)uyduPanel();
     const O=window.DeviceOrientationEvent;
     if(O&&(pusulaIzin||typeof O.requestPermission!=='function'))pusulaDinle();
     else {yonMesaj='Yön oku için Yönü aç.';gpsCiz();}
@@ -286,5 +287,5 @@ const AMB = (() => {
   $('mapUse').onclick = () => { secince?.(c[0], c[1]); $('mapDialog').close(); };
   addEventListener('resize', () => { if ($('mapDialog').open) ciz(); });
 
-  return { kontrol, yaz, ac, git, konumumaGit };
+  return { kontrol, yaz, ac, git, konumumaGit, ayarOku, pusulaAcisi, ekranAcisi };
 })();

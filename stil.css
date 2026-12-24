@@ -158,3 +158,13 @@ dialog{border:0;color:inherit}dialog::backdrop{background:#0b1f18aa}
 .ekran-acik[data-active="true"]{background:#fff;color:#0f4c3a;font-weight:600}
 .ekran-durum{font-size:10px;line-height:1.25;opacity:.9;max-width:190px}
 .ekran-durum:empty{display:none}
+
+#mapSahaSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.saha-uydu{position:relative;aspect-ratio:640/400;overflow:hidden;border-radius:10px;background:#e0e8e4;margin:8px 0}
+.saha-uydu img,.saha-uydu svg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
+.saha-uydu svg{pointer-events:none}
+.saha-kuzey{position:absolute;top:5px;right:5px;background:white;border-radius:5px;padding:4px;font-size:12px;font-weight:700}
+details summary{cursor:pointer;font-weight:600;margin:12px 0}
+
+.saha-uydu #sahaUyduTiles{position:absolute;inset:0;overflow:hidden}
+.saha-uydu #sahaUyduTiles img{position:absolute;inset:auto;max-width:none;max-height:none;object-fit:fill}

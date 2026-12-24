@@ -13,7 +13,7 @@
 </head>
 <body>
 <header class="topbar">
-  <div><strong>Etüt Notları</strong><small>Rize AFAD saha kaydı, sürüm 0.5.5</small></div>
+  <div><strong>Etüt Notları</strong><small>Rize AFAD saha kaydı, sürüm 0.5.6</small></div>
   <div class="topbar-status">
     <span id="netBadge" class="badge">Hazırlanıyor</span>
     <button type="button" id="ekranAcikBtn" class="badge ekran-acik" aria-pressed="true" aria-label="Ekranı açık tut" aria-describedby="ekranAcikDurum">Ekran: hazırlanıyor</button>
@@ -105,12 +105,18 @@
     </div>
 
     <div class="card form-card">
-      <h3>Uydu / ortofoto görüntüsü</h3>
+      <h3>Otomatik uydu görüntüsü</h3>
+      <div id="sahaUyduOnizleme" class="saha-uydu" hidden><div id="sahaUyduTiles"></div><img id="sahaUyduImg" alt="Konumun uydu görüntüsü"><svg id="sahaUyduSvg" viewBox="0 0 640 400" aria-hidden="true"></svg><div class="saha-kuzey">↑ K</div></div>
+      <p id="sahaUyduDurum" class="hint" role="status">Konum bekleniyor.</p>
+      <p id="sahaUyduAtif" class="hint"></p><a id="sahaLogo" href="https://www.maptiler.com/" hidden target="_blank" rel="noopener"><img alt="MapTiler" style="width:75px;height:auto"></a>
+      <div class="photo-buttons"><button type="button" class="btn secondary" id="sahaUyduAc">Uydu haritasını aç</button><button type="button" class="btn secondary" id="sahaGoogleAc">Google Maps'te uydu ↗</button></div>
+      <p class="hint">Numaralar bina noktalarıdır. Kırmızı işaret yalnız bildirilen afet tarafını gösterir; ölçülmüş heyelan sınırı değildir. Binalar bölümünde her konutun yerini doğrula; sağ/sol seçerken senin baktığın pusula yönü kaydedilir.</p>
+      <details><summary>İsteğe bağlı ek görüntü</summary>
       <label for="haritaKaynak">Uydu/ortofoto görsel kaynağı (isteğe bağlı)</label><input id="haritaKaynak" placeholder="Örn. kurum ortofotosu / Google Earth Pro">
       <label for="haritaTarih">Görüntü tarihi / bilgisi</label><input id="haritaTarih" placeholder="Görüntü tarihi, varsa">
       <label class="btn secondary filebtn">Görüntü ekle<input type="file" id="haritaInput" accept="image/jpeg,image/png"></label>
       <div id="haritaOnizleme"></div>
-      <p class="hint">Kullanımına yetkiniz olan, atfı korunmuş görüntüyü ekleyin.</p>
+      <p class="hint">Kullanımına yetkiniz olan, atfı korunmuş görüntüyü ekleyin.</p></details>
     </div>
 
     </div>
@@ -180,7 +186,7 @@
   <div class="map-head"><strong id="mapTitle">AMB haritası</strong><button type="button" class="btn onbrand" data-close>Kapat</button></div>
   <div id="mapStatus" class="amb-result"></div>
   <div id="mapWrap" class="map-wrap">
-    <div id="mapTiles"></div><svg id="mapSvg" aria-hidden="true"></svg><svg id="mapGpsSvg" aria-hidden="true"></svg><div class="cross" aria-hidden="true"></div>
+    <div id="mapTiles"></div><svg id="mapSvg" aria-hidden="true"></svg><svg id="mapSahaSvg" aria-hidden="true"></svg><svg id="mapGpsSvg" aria-hidden="true"></svg><div class="cross" aria-hidden="true"></div>
     <div class="map-zoom"><button type="button" id="zoomIn" aria-label="Yakınlaştır">＋</button><button type="button" id="zoomOut" aria-label="Uzaklaştır">−</button></div>
     <div class="map-tools"><button type="button" id="mapLayer" aria-pressed="false">Uydu</button><button type="button" id="mapLayerAyar">Altlık ayarı</button><button type="button" id="mapCompass">Yönü aç</button></div>
     <div class="map-north" aria-label="Harita kuzeye bakıyor">↑ K</div>
@@ -191,9 +197,9 @@
   </div>
   <div id="mapLayerPanel" class="map-layer-panel" hidden>
     <strong>Uydu / ortofoto altlığı</strong>
-    <label for="mapProvider">Görüntü kaynağı</label><select id="mapProvider"><option value="maptiler">MapTiler gerçek uydu görüntüsü</option><option value="wms">Kurumun yetkili ortofoto WMS servisi</option></select>
+    <label for="mapProvider">Görüntü kaynağı</label><select id="mapProvider"><option value="maptiler">MapTiler uydu + yol ve yer adları</option><option value="wms">Kurumun yetkili ortofoto WMS servisi</option></select>
     <div id="mapTilerSettings"><label for="mapKey">MapTiler web API anahtarı</label><input id="mapKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="API anahtarını gir"><p class="hint"><a href="https://cloud.maptiler.com/" target="_blank" rel="noopener">MapTiler hesabı ve anahtar</a> · Kurum kullanımına uygun yetki/plan gerekir.</p></div>
-    <div id="mapWmsSettings" hidden><label for="mapWmsUrl">HTTPS WMS servis adresi</label><input id="mapWmsUrl" type="url" autocomplete="off" placeholder="https://…/wms"><label for="mapWmsLayer">Katman adı (WMS 1.1.1 / EPSG:3857)</label><input id="mapWmsLayer" placeholder="Katman adı"><label for="mapWmsCredit">Görüntü kaynağı / atıf</label><input id="mapWmsCredit" placeholder="Kurum ve ortofoto katmanı"></div>
+    <div id="mapWmsSettings" hidden><label for="mapWmsUrl">HTTPS WMS servis adresi</label><input id="mapWmsUrl" type="url" autocomplete="off" placeholder="https://…/wms"><label for="mapWmsLayer">Katman adı (WMS 1.1.1 / EPSG:3857)</label><input id="mapWmsLayer" placeholder="Katman adı"><label for="mapWmsCredit">Görüntü kaynağı / atıf</label><input id="mapWmsCredit" placeholder="Kurum ve ortofoto katmanı"><label class="tc-opsiyon"><input type="checkbox" id="mapWmsExport"> Kurum görüntüsünün Word raporuna alınmasına yetkim var</label></div>
     <p class="hint">Ayar yalnız bu cihazda saklanır. Yetkili servis kullanın. Harita görüntü istekleri internet gerektirir; saha notları ve fotoğraflar servise gönderilmez.</p>
     <div class="row"><button id="mapLayerCancel" type="button" class="btn secondary small">Kapat</button><button id="mapLayerSave" type="button" class="btn primary small">Kaydet ve uyduyu aç</button></div><p id="mapLayerError" class="hint bad" role="status"></p>
   </div>
@@ -204,6 +210,7 @@
 <script src="./koyler.js"></script>
 <script src="./ekip.js"></script>
 <script src="./amb-verisi.js"></script>
+<script src="./saha-harita.js"></script>
 <script src="./rapor.js"></script>
 <script src="./amb.js"></script>
 <script src="./parsel.js"></script>
