@@ -1,4 +1,4 @@
-ETÜT NOTLARI v0.5.3 - KURULUM / GÜNCELLEME
+ETÜT NOTLARI v0.5.5 - KURULUM / GÜNCELLEME
 
 1. MEVCUT TELEFONDA önce "Yedekle" ile yedeği güvenli konuma alın.
 2. Mevcut GitHub Pages deposunun ana dizinindeki dosyaları bu ZIP'ten çıkan dosyalarla güncelleyin. ZIP'in kendisini yüklemeyin. Başka bir depo/adres kullanırsanız tarayıcının yerel kayıtları otomatik taşınmaz; yedekten almanız gerekir.
@@ -17,13 +17,19 @@ YEDEK / GİZLİLİK:
 - İlk açılıştan sonra internetsiz çalışır; harita altlığı ve konuşma tanıma internet gerektirebilir. Kurum katmanı ve AMB eşleştirmesi çevrimdışıdır.
 - Ekip listesi ekip.js dosyasındadır. Herkese açık depoda isimlerin de açık olacağını unutmayın.
 
-WORD RAPORU / AFET SINIRI:
-- Etüdün Yer sekmesinde "Haritada sınır çiz"e basın. Haritayı hedef çarpısının altına kaydırın, her köşe için "Köşe ekle"ye dokunun. En az üç köşeyi kaydedin; sınır kendi kendini kesmemelidir. "KML indir" ile nokta ve işaretli sınırı Google Earth Pro gibi destekleyen uygulamalarda açabilirsiniz. KML kişisel kimlik bilgisi içermez.
-- Google Earth Pro'da KML'yi açtıktan sonra kullanım koşullarına uygun olarak elde ettiğiniz, atıf bilgisi korunan harita görüntüsünü dışa aktarabilirsiniz. Ayrıca kurumunuzun izinli ortofotosunu ekleyebilirsiniz. Yer sekmesinde kaynağı ve tarihi girip JPG/PNG görüntü ekleyin. Google Earth görüntüsü izinsiz çekilmez; uydu görüntüsü yoksa rapora yalnızca nokta/sınır krokisi girer.
+WORD RAPORU / KONUM:
+- Yer sekmesinde Afet yeri (ilçe, köy/mahalle) ilk sıradadır. Haritada yeni sınır çizme ve KML kontrolleri kaldırıldı; eski kayıtların mevcut sınır geometrisi ve fotoğrafları silinmez. İzinli, atıflı uydu/ortofoto görüntüsü ekleme korunmuştur.
+- Binalar sekmesinde bir binayı seçip o binaya göre sağ/sol/ön/arka veya Olay yok seçin. Her bina ayrı kaydedilir ve Word raporuna ayrı yansır. Eski ortak yön kayıtları önceki seçili binalara aktarılır; eski yönlerin doğruluğunu kontrol edin.
 - Not ve foto sekmesinde saha notlarını, teknik değerlendirme ve önerilerinizi tek kutuda yazın veya konuşun. Eski iki kutuda bulunan metinler tek notta birleştirilir. Program mevcut kayıtlardan düzenlenebilir .docx rapor taslağı oluşturur, ölçüm/jeoteknik hesap/hasar derecesi veya idari karar uydurmaz. Word raporunda bina-kat-konut-oturan tablosu, saha fotoğrafları, varsa krokisi ve görüntüsü ile ekip imza alanları bulunur. TC numarası varsayılan olarak rapora girmez; yalnızca yetkili ihtiyaç varsa işaretleyin.
-- Rapor, KML ve çizimler çevrimdışı hazırlanır. Gerçek saha belgelerini yetkisiz platformlara yüklemeyin. Rapor taslağı sorumlu mühendis tarafından kontrol edilmeden imzalanmamalıdır.
+- Rapor çevrimdışı hazırlanır. Gerçek saha belgelerini yetkisiz platformlara yüklemeyin. Rapor taslağı sorumlu mühendis tarafından kontrol edilmeden imzalanmamalıdır.
 
-MİKROFON: Durdurup yeniden başlatıldığında önceki not korunur; yeni konuşma metnin sonuna eklenir. Not alanında uygulamaya ait karakter sınırı yoktur. Telefonun depolama alanı ve tarayıcının konuşma tanıma servisi kendi sınırlamalarına tabidir.
+EKRANI AÇIK TUT (v0.5.5):
+- Varsayılan açık. Üstte “Ekran açık tutuluyor” görünüyorsa telefon otomatik ekran kilidini uygulama görünürken engellemektedir. Düğmeye dokunarak normal otomatik kilide dönülebilir; seçim cihazda saklanır.
+- Uygulama arka plana geçtiğinde tutma isteği bırakılır; uygulamaya dönünce tekrar istenir. Güç tasarrufu, düşük pil veya tarayıcı kısıtları kilidi engelleyebilir; durum gösterilir. Düğme ile kapatıp açabilir veya ekrana yeniden dokunabilirsiniz.
+- iPhone Ana Ekran'a eklenen web uygulamalarında destek iOS 18.4 ile gelmiştir; gerçek cihazda doğrulayın. Destek yoksa saha çalışması sırasında Ayarlar > Ekran ve Parlaklık > Otomatik Kilit > Asla (seçenek varsa) kullanılabilir; iş bitince eski süreyi geri alın. Fiziksel kilit düğmesi çalışmaya devam eder.
+- Ekranı açık tutmak pil tüketimini artırır. Gizli video/ses oynatılmaz, ek izin/servis kullanılmaz.
+ 
+MİKROFON: Kesintisiz konuşma modu, ara/nihai sonuçların ayrı işlenmesi ve otomatik yeniden dinleme açık. Durdur düğmesi son sözleri tamamlatır; Devam et önceki metnin sonuna ekler. Uygulamada karakter veya konuşma süresi sınırı yoktur. Telefonun tarayıcı hizmeti izin, bağlantı, süre ve depolama sınırları uygulayabilir. Bu durumda Devam et veya "Klavyenin mikrofonuyla yaz" seçeneğini kullanın; imleç önceki notun sonuna taşınır. Konuşma tanıma tarayıcının hizmeti üzerinden yapılabilir; kişisel/hassas bilgileri dikte etmeyin. Telefon arka plana geçince dinleme durur, not korunur.
 
 UYDU ALTIĞI / PUSULA (v0.5.3):
 - Harita > Altlık ayarı: gerçek uydu/aero görüntüsü için kurum kullanımına yetkili MapTiler hesabının web API anahtarını ya da kurumun yetkili HTTPS WMS 1.1.1 EPSG:3857 ortofoto servisini ve katman adını gir. Anahtar bu cihazda tutulur; GitHub'a yüklenmez. MapTiler, bölgeye göre değişen çözünürlük ve çekim tarihine sahip gerçek görüntüler sunar: https://docs.maptiler.com/schema-raster/satellite/ . Kullanım koşulları: https://www.maptiler.com/terms/cloud/ .

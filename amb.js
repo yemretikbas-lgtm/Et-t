@@ -48,7 +48,7 @@ const AMB = (() => {
 
   // --- Harita: harita kaydırılır, seçilen nokta her zaman ortadaki işarettir. ---
   const $ = id => document.getElementById(id);
-  let z = 18, c = [40.52, 41.02], gps = null, secince = null, tiles = new Map(), alanModu=false, alanNoktalar=[], alanKaydet=null;
+  let z = 18, c = [40.52, 41.02], gps = null, secince = null, tiles = new Map();
   let katman='yol', ayar=null, izleme=null, oturum=0, gpsSeri=0, ortala=false, pusula=null, pusulaIzin=false, pusulaDinliyor=false, pusulaTimer=null, yonMesaj='', gpsMesaj='';
   const gecersiz=v=>typeof v!=='number'||!Number.isFinite(v);
   const don=a=>((a%360)+360)%360;
@@ -236,25 +236,18 @@ const AMB = (() => {
       d += 'Z';
     }
     let g = `<path d="${d}" fill="#d7272733" stroke="#c81f1f" stroke-width="2"/>`;
-    if(alanNoktalar.length){
-      const xy=alanNoktalar.map(q=>{const v=px(q[0],q[1]);return [v[0]-sol,v[1]-ust];});
-      g+=`<polyline points="${xy.map(q=>q.join(',')).join(' ')}${xy.length>=3?' '+xy[0].join(','):''}" fill="${xy.length>=3?'#e58b3044':'none'}" stroke="#e06b00" stroke-width="3"/>`;
-      g+=xy.map(q=>`<circle cx="${q[0]}" cy="${q[1]}" r="5" fill="#e06b00" stroke="#fff"/>`).join('');
-    }
     $('mapSvg').innerHTML = g;gpsCiz();
-    if(alanModu){$('mapStatus').className='amb-result';$('mapStatus').textContent=alanNoktalar.length+' köşe. Haritayı kaydırıp hedefe getir ve Köşe ekle.';}
-    else yaz($('mapStatus'), kontrol(c[0], c[1], 0));
+    yaz($('mapStatus'), kontrol(c[0], c[1], 0));
   }
 
-  function ac({ nokta, konum, sec, alan, onAlan }) {
-    secince = sec || null; alanModu=typeof onAlan==='function';alanKaydet=onAlan||null;alanNoktalar=(alan||[]).map(q=>[...q]);
-    $('alanControls').hidden=!alanModu;
+  function ac({ nokta, konum, sec }) {
+    secince = sec || null;
     konumKapat();ayar=ayarOku();katman=ayar?'uydu':'yol';for(const im of tiles.values())im.remove();tiles.clear();
     $('mapLayerPanel').hidden=true;katmanYazi();
     // Recorded location sets map center, never the live blue dot.
     if (nokta) { c = [...nokta]; z = 18; } else { z = 12;ortala=true; }
     $('mapUse').hidden = !sec;
-    $('mapTitle').textContent = alanModu?'Afet sınırını işaretle':sec?'Noktayı evin üstüne getir':'AMB haritası';
+    $('mapTitle').textContent = sec?'Noktayı evin üstüne getir':'AMB haritası';
     $('mapDialog').showModal();
     ciz();gpsIzle();
     const O=window.DeviceOrientationEvent;
@@ -291,13 +284,6 @@ const AMB = (() => {
   $('zoomIn').onclick = () => yakinlas(1);
   $('zoomOut').onclick = () => yakinlas(-1);
   $('mapUse').onclick = () => { secince?.(c[0], c[1]); $('mapDialog').close(); };
-  $('alanAdd').onclick=()=>{if(alanNoktalar.length<500&&!alanNoktalar.some(p=>Math.abs(p[0]-c[0])<1e-9&&Math.abs(p[1]-c[1])<1e-9))alanNoktalar.push([...c]);ciz();};
-  $('alanUndo').onclick=()=>{alanNoktalar.pop();ciz();};
-  $('alanClear').onclick=()=>{alanNoktalar=[];ciz();};
-  $('alanSave').onclick=()=>{
-    if(alanNoktalar.length&&!RAPOR.polygonGecerli(alanNoktalar)){ $('mapStatus').textContent='En az üç ayrı köşe seçin; sınır kendi kendini kesmemeli.';return; }
-    alanKaydet?.(alanNoktalar.map(p=>[...p])); $('mapDialog').close();
-  };
   addEventListener('resize', () => { if ($('mapDialog').open) ciz(); });
 
   return { kontrol, yaz, ac, git, konumumaGit };

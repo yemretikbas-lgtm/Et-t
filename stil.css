@@ -146,3 +146,15 @@ dialog{border:0;color:inherit}dialog::backdrop{background:#0b1f18aa}
 .map-layer-panel{background:var(--bg);padding:10px 12px;max-height:52dvh;overflow:auto;flex:none;border-top:1px solid #bccac3}
 .map-layer-panel label{display:block;font-size:13px;font-weight:600;margin-top:8px}.map-layer-panel select,.map-layer-panel input{width:100%}
 .map-layer-panel .hint{font-size:12px;margin:6px 0}
+
+.bina-yon{display:flex;gap:12px;align-items:center;margin:5px 0 0;}
+.bina-yon-cizim{width:76px;min-width:76px;flex:0 0 76px;}
+.bina-yon-cizim svg{display:block;width:100%;height:auto;}
+.bina-yon .chips{margin:0;flex:1;}
+
+/* Ekran uyanıklığı kontrolü bütün sekmelerde erişilebilir. */
+.topbar-status{display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:54%;text-align:right}
+.ekran-acik{background:#ffffff18;color:inherit;font:inherit;font-size:12px;cursor:pointer;min-height:30px;white-space:normal}
+.ekran-acik[data-active="true"]{background:#fff;color:#0f4c3a;font-weight:600}
+.ekran-durum{font-size:10px;line-height:1.25;opacity:.9;max-width:190px}
+.ekran-durum:empty{display:none}

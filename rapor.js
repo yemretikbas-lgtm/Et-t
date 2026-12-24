@@ -96,15 +96,15 @@ const RAPOR = (() => {
     const loc=k.konum?`${k.konum.enlem.toFixed(6)}, ${k.konum.boylam.toFixed(6)} (WGS84; ${k.konum.elle?'haritadan seçildi':'GPS ±'+Math.round(k.konum.dogruluk||0)+' m'})`:'Alınmamış';
     doc.push(table([['Bilgi','Kayıt'],['İl / ilçe','Rize / '+val(k.ilce)],['Köy / mahalle',val(k.koy)],['Afet türü',val(k.afet)],['Afet tarihi',trdate(k.afetTarihi)],['Etüt tarihi',trdate(k.etutTarihi)],['Koordinat',loc],['Ada / parsel',k.parsel?`${k.parsel.ada} / ${k.parsel.parsel}${k.parsel.belirsiz?' (doğrulama gerekli)':''}\nKaynak: ${val(k.parsel.kaynak)}`:'Belirlenmemiş'],['AMB kaydı',k.amb? (k.amb.icinde?'İçinde':'Dışında')+(k.amb.no?.length?' — '+k.amb.no.join(', '):'')+'\nKatman: '+val(k.ambKaynak?.surum):'Sorgulanmamış']],[2300,7338]));
     doc.push(p('2. Saha tespiti','Heading1'),p(`${trdate(k.etutTarihi)} tarihinde ${val(k.ilce)} ilçesine bağlı ${val(k.koy)} mevkiinde ${val(k.afet).toLocaleLowerCase('tr-TR')} başlığı altında saha kaydı oluşturulmuştur. Kayıtta ${bina.length} bina, ${konut} konut ve ${kisiler.length} kişi bilgisi bulunmaktadır.`));
-    const olay=k.olay;
-    doc.push(p(olay?.yok?'Olay konumu alanında “Olay yok” işaretlenmiştir.':olay?.yon&&olay.binalar?.length?`Olay yeri, ${olay.binalar.map(i=>i+1+'. bina').join(' ve ')} ${olay.yon.toLocaleLowerCase('tr-TR')} olarak kaydedilmiştir.`:'Olayın yapılara göre konumu henüz kaydedilmemiştir.'));
+    const yonler=bina.map((b,i)=>{const y=b.olayYon ?? (k.olay?.yok?'Olay yok':k.olay?.binalar?.includes(i)?k.olay.yon:'');return [i+1+'. bina',y||'Belirtilmemiş'];});
+    doc.push(p('Binalara göre afet konumu:'),table([['Bina','Afet yeri'],...yonler],[2300,7338]));
     doc.push(p('3. Bina, kat ve oturanlar','Heading1'));
     bina.forEach((b,i)=>(b.katlar||[]).forEach(x=>rows.push([String(i+1),val(b.yapi),katAdi(x.no),String(x.konut??''),(x.kisiler||[]).map(t=>val(t.ad)+(opt.tc&&t.tc?' (T.C.: '+t.tc+')':'')).join('\n')||'Kişi kaydı yok'])));
     doc.push(table(rows,[900,1700,1550,1100,4388]),p('4. Saha notları ve teknik değerlendirme','Heading1'),p(notMetni(k)||'Saha notu ve değerlendirme girilmemiş.'),p('Not: Bu metin girilen saha kayıtlarından oluşturulan düzenlenebilir taslaktır. Kaydedilmemiş ölçüm, hasar derecesi, stabilite sonucu veya idari karar varsayılmamıştır.'));
     if(k.alanSiniri?.length||k.konum||k.haritaGorsel){
       doc.push(p('5. Konum ve afet alanı','Heading1'));
       if(polygonGecerli(k.alanSiniri))doc.push(p('Ekip tarafından işaretlenen yaklaşık sınır: '+k.alanSiniri.length+' köşe, yaklaşık '+Math.round(alan(k.alanSiniri))+' m². Ölçülmüş kesin afet sınırı yerine geçmez.'));
-      if(opt.sketch)await image(opt.sketch,'Şekil 1. Kaydedilen konum ve sahada çizilen yaklaşık sınır krokisi.');
+      if(opt.sketch)await image(opt.sketch,polygonGecerli(k.alanSiniri)?'Şekil 1. Kaydedilen konum ve önceki kayıtta çizilen yaklaşık sınır krokisi.':'Şekil 1. Kaydedilen konum krokisi.');
       if(k.haritaGorsel?.blob)await image(k.haritaGorsel.blob,'Görüntü: '+val(k.haritaGorsel.kaynak)+'; tarih: '+val(k.haritaGorsel.tarih)+'. Ekip tarafından eklenmiştir.');
     }
     if(k.fotolar?.length){doc.push(p('6. Saha fotoğrafları','Heading1'));for(let i=0;i<k.fotolar.length;i++){let f=k.fotolar[i];await image(f.blob,`Fotoğraf ${i+1} — ${trdate(f.zaman)}`);}}

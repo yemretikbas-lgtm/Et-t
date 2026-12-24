@@ -13,8 +13,12 @@
 </head>
 <body>
 <header class="topbar">
-  <div><strong>Etüt Notları</strong><small>Rize AFAD saha kaydı, sürüm 0.5.3</small></div>
-  <span id="netBadge" class="badge">Hazırlanıyor</span>
+  <div><strong>Etüt Notları</strong><small>Rize AFAD saha kaydı, sürüm 0.5.5</small></div>
+  <div class="topbar-status">
+    <span id="netBadge" class="badge">Hazırlanıyor</span>
+    <button type="button" id="ekranAcikBtn" class="badge ekran-acik" aria-pressed="true" aria-label="Ekranı açık tut" aria-describedby="ekranAcikDurum">Ekran: hazırlanıyor</button>
+    <span id="ekranAcikDurum" class="ekran-durum" role="status" aria-live="polite"></span>
+  </div>
 </header>
 
 <main>
@@ -77,6 +81,13 @@
 
     <div id="bolum-yer" role="tabpanel" aria-labelledby="tab-yer">
     <div class="card form-card">
+      <h3>Afet yeri</h3>
+      <div class="label">İlçe</div>
+      <button type="button" id="ilceBtn" class="picker"></button>
+      <div class="label">Köy / mahalle</div>
+      <button type="button" id="koyBtn" class="picker"></button>
+    </div>
+    <div class="card form-card">
       <div class="row"><h3>Konum ve AMB</h3><button type="button" class="btn secondary small" id="gpsBtn">Konumu yenile</button></div>
       <button type="button" id="ambResult" class="amb-result"></button>
       <p id="gpsStatus" class="status" role="status"></p>
@@ -94,22 +105,12 @@
     </div>
 
     <div class="card form-card">
-      <h3>Afet / heyelan sınırı</h3>
-      <p id="alanStatus" class="status">Sahada gözlediğiniz yaklaşık sınırı işaretleyin.</p>
-      <div class="photo-buttons"><button type="button" class="btn secondary" id="alanBtn">Haritada sınır çiz</button><button type="button" class="btn secondary" id="kmlBtn">KML indir</button></div>
-      <p class="hint">Haritada hedefi kaydırıp her köşeyi ekleyin. KML dosyası Google Earth ile açılabilir.</p>
+      <h3>Uydu / ortofoto görüntüsü</h3>
       <label for="haritaKaynak">Uydu/ortofoto görsel kaynağı (isteğe bağlı)</label><input id="haritaKaynak" placeholder="Örn. kurum ortofotosu / Google Earth Pro">
       <label for="haritaTarih">Görüntü tarihi / bilgisi</label><input id="haritaTarih" placeholder="Görüntü tarihi, varsa">
       <label class="btn secondary filebtn">Görüntü ekle<input type="file" id="haritaInput" accept="image/jpeg,image/png"></label>
       <div id="haritaOnizleme"></div>
-      <p class="hint">Kullanımına yetkiniz olan, atfı korunmuş görüntüyü ekleyin. Sınır çizilmeden heyelan alanı otomatik tahmin edilmez.</p>
-    </div>
-    <div class="card form-card">
-      <h3>Yer</h3>
-      <div class="label">İlçe</div>
-      <button type="button" id="ilceBtn" class="picker"></button>
-      <div class="label">Köy / mahalle</div>
-      <button type="button" id="koyBtn" class="picker"></button>
+      <p class="hint">Kullanımına yetkiniz olan, atfı korunmuş görüntüyü ekleyin.</p>
     </div>
 
     </div>
@@ -121,10 +122,6 @@
       <div id="binaKutular" class="kutular" role="group" aria-label="Bina seç"></div>
       <div id="binaDetay"></div>
     </div>
-    <div class="card form-card">
-      <h3>Olay nerede?</h3>
-      <div id="olaySecim"></div>
-    </div>
     </div>
 
     <div id="bolum-not" role="tabpanel" aria-labelledby="tab-not">
@@ -132,6 +129,8 @@
       <div class="row"><h3><label for="notInput">Saha notları ve değerlendirme</label></h3><button type="button" class="btn secondary small mic" id="micBtn" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="micYazi">Konuşarak yaz</span></button></div>
       <textarea id="notInput" rows="8" placeholder="Saha gözlemleri, değerlendirme ve öneriler — yaz ya da konuş"></textarea>
       <p id="micStatus" class="hint" role="status"></p>
+      <button type="button" class="btn ghost small" id="klavyeMic">Klavyenin mikrofonuyla yaz (alternatif)</button>
+      <p class="hint">Konuşma tarayıcının hizmetiyle yazıya çevrilir. Hassas kişisel bilgileri dikte etmeyin. Not uzunluğu uygulamada sınırlanmaz.</p>
     </div>
 
     <div class="card form-card">
@@ -198,7 +197,6 @@
     <p class="hint">Ayar yalnız bu cihazda saklanır. Yetkili servis kullanın. Harita görüntü istekleri internet gerektirir; saha notları ve fotoğraflar servise gönderilmez.</p>
     <div class="row"><button id="mapLayerCancel" type="button" class="btn secondary small">Kapat</button><button id="mapLayerSave" type="button" class="btn primary small">Kaydet ve uyduyu aç</button></div><p id="mapLayerError" class="hint bad" role="status"></p>
   </div>
-  <div class="map-foot" id="alanControls" hidden><button class="btn secondary" type="button" id="alanUndo">Geri</button><button class="btn secondary" type="button" id="alanClear">Temizle</button><button class="btn primary" type="button" id="alanAdd">Köşe ekle</button><button class="btn primary" type="button" id="alanSave">Sınırı kaydet</button></div>
   <div class="map-foot"><button type="button" class="btn secondary" id="mapGps">Konumuma git</button><button type="button" class="btn primary" id="mapUse">Bu noktayı kullan</button></div>
 </dialog>
 

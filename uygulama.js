@@ -43,14 +43,14 @@ function toast(m) { $('toast').textContent = m; $('toast').classList.add('show')
 // --- Etüt ---
 let e = null, kayitli = false, urls = [];
 const yeniKat = no => ({ no, konut: no < 0 ? 0 : 1, kisiler: [] });
-const yeniBina = () => ({ yapi: '', katlar: [yeniKat(0)] });
+const yeniBina = () => ({ yapi: '', olayYon: '', katlar: [yeniKat(0)] });
 const gun = (g = new Date()) => `${g.getFullYear()}-${String(g.getMonth() + 1).padStart(2, '0')}-${String(g.getDate()).padStart(2, '0')}`;
 const gunYaz = t => t.split('-').reverse().join('.');
 const yeniEtut = () => ({
   id: crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`, olusturma: new Date().toISOString(),
   afet: '', afetTarihi: '', etutTarihi: gun(), ekip: hafiza.al('ekip', []).filter(a => EKIP_AD.includes(a)),
   konum: null, amb: null, ambKaynak: null, parsel: null, ilce: hafiza.al('ilce', ''), koy: '',
-  binalar: [yeniBina()], olay: { yok: false, binalar: [], yon: '' }, not: '', alanSiniri:[], haritaGorsel:null, fotolar: []
+  binalar: [yeniBina()], not: '', alanSiniri:[], haritaGorsel:null, fotolar: []
 });
 const EKIP_AD = window.EKIP.flatMap(g => g.kisiler);
 // 0.2.0 ve öncesinde tek kişi vardı ve bina yalnızca konut sayısı tutuyordu.
@@ -59,10 +59,20 @@ function yukselt(k) {
   // Hem eski kayıtlar hem taslaklar ve eski yedekler aynı dönüşümden geçer.
   k.not=RAPOR.notMetni(k);
   delete k.teknik;
-  if (!Array.isArray(k.binalar) || k.binalar[0]?.katlar) return k;
-  k.binalar = k.binalar.map((b, i) => ({ yapi: b.yapi, katlar: [{ no: 0, konut: b.konut, kisiler: i === 0 && (k.ad || k.tc) ? [{ ad: k.ad || '', tc: k.tc || '' }] : [] }] }));
-  delete k.ad; delete k.tc;
+  if (!Array.isArray(k.binalar)) return k;
+  if (!k.binalar[0]?.katlar) {
+    k.binalar = k.binalar.map((b, i) => ({ yapi: b.yapi, katlar: [{ no: 0, konut: b.konut, kisiler: i === 0 && (k.ad || k.tc) ? [{ ad: k.ad || '', tc: k.tc || '' }] : [] }] }));
+    delete k.ad; delete k.tc;
+  }
   k.afet ??= ''; k.afetTarihi ??= ''; k.etutTarihi ??= gun(new Date(k.olusturma)); k.ekip ??= []; k.not ??= '';
+  // Eski ortak yönü yalnız daha önce seçilmiş binalara taşı. Yeni alanı asla tekrar ezme.
+  const eski = k.olay;
+  for (const [i,b] of k.binalar.entries()) {
+    if (b.olayYon === undefined) b.olayYon = eski?.yok ? 'Olay yok' :
+      eski?.binalar?.includes(i) && YON.includes(eski.yon) ? eski.yon : '';
+    if (![...YON,'Olay yok',''].includes(b.olayYon)) b.olayYon='';
+  }
+  delete k.olay;
   return k;
 }
 const katAdi = no => no < 0 ? 'Bodrum' : no === 0 ? 'Zemin kat' : `${no}. kat`;
@@ -89,15 +99,10 @@ function eksikListe(k) {
   if (!kk.length) x.push(['bina', 'kişi']);
   else if (kk.some(p => !p.ad)) x.push(['bina', 'isim']);
   if (kk.some(p => !tcGecerli(p.tc))) x.push(['bina', 'TC']);
-  if (!k.olay.yok && !(k.olay.binalar.length && k.olay.yon)) x.push(['bina', 'olay yeri']);
+  if (k.binalar.some(b => !b.olayYon)) x.push(['bina', 'binaya göre olay yeri']);
   return x;
 }
 const eksikler = k => eksikListe(k).map(x => x[1]);
-function olayYazi(k) {
-  if (k.olay.yok) return 'Olay yok';
-  if (!k.olay.binalar.length || !k.olay.yon) return '';
-  return `Olay ${k.olay.binalar.map(i => `${i + 1}. bina`).join(' ve ')} ${k.olay.yon.toLocaleLowerCase('tr-TR')}`;
-}
 
 let taslakT = 0, taslakKuyruk = Promise.resolve();
 function taslagiSakla() {
@@ -164,16 +169,17 @@ function cizBinalar() {
   seciliBina = Math.min(seciliBina, e.binalar.length - 1);
   $('binaOzet').textContent = `${e.binalar.length} bina, ${konutTop(e)} konut`;
   $('binaStep').innerHTML = stepper('bina', e.binalar.length, 1, 30, 'Bina sayısını');
-  $('binaKutular').innerHTML = e.binalar.map((b, i) => `<button type="button" class="kutu" data-kutu="${i}" aria-pressed="${i === seciliBina}">${i + 1}. bina<span>${esc(b.yapi || 'Yapı cinsi yok')}</span><span>${b.katlar.length} kat, ${binaKisi(b).length} kişi</span></button>`).join('');
+  $('binaKutular').innerHTML = e.binalar.map((b, i) => `<button type="button" class="kutu" data-kutu="${i}" aria-pressed="${i === seciliBina}">${i + 1}. bina<span>${esc(b.yapi || 'Yapı cinsi yok')}</span><span>${b.katlar.length} kat, ${binaKisi(b).length} kişi</span><span>${esc(b.olayYon || 'Olay yeri seçilmedi')}</span></button>`).join('');
   const b = e.binalar[seciliBina], bodrum = b.katlar[0].no < 0;
   $('binaDetay').innerHTML = `<h4>${seciliBina + 1}. bina</h4>
+    <div class="label">Bu binaya göre afet nerede?</div>
+    <div class="bina-yon"><div class="bina-yon-cizim">${evCiz(b.olayYon)}</div><div class="chips" role="group" aria-label="${seciliBina + 1}. binaya göre afet yönü">${[...YON,'Olay yok'].map(y=>chip('yon', y, y === b.olayYon)).join('')}</div></div>
+    <p class="hint">Yalnız bu binanın seçimi değişir.</p>
     <div class="label">Yapı cinsi</div><div class="yapilar" role="group" aria-label="Yapı cinsi">${YAPI.map(y => chip('yapi', y, y === b.yapi)).join('')}</div>
     <div class="row line"><span class="label">Kat sayısı (zemin dahil)</span><span class="stepper">${stepper('kat', b.katlar.length - bodrum, 1, 20, 'Kat sayısını')}</span></div>
     <div class="row line"><span class="label">Bodrum</span><button type="button" class="chip" data-bodrum aria-pressed="${bodrum}">${bodrum ? 'Bodrum var' : 'Bodrum yok'}</button></div>
     ${b.katlar.map((x, n) => `<div class="kat" data-kat="${n}"><div class="row"><b>${katAdi(x.no)}</b><span>Konut <span class="stepper">${stepper('konut', x.konut, 0, 20, katAdi(x.no) + ' konut sayısını')}</span></span></div>${x.kisiler.map((p, m) => `<button type="button" class="kisi" data-kisi="${m}">${esc(p.ad || 'İsim yok')}<span class="${tcGecerli(p.tc) ? '' : 'bad'}">${esc(p.tc ? p.tc : 'TC yok')}</span></button>`).join('')}<button type="button" class="btn secondary small" data-kisi="yeni">＋ Kişi ekle</button></div>`).join('')}`;
-  const o = e.olay;
-  $('olaySecim').innerHTML = `<div class="label">Hangi binanın?</div><div class="evler">${e.binalar.map((b, i) => `<button type="button" class="ev" data-ev="${i}" aria-pressed="${o.binalar.includes(i)}">${evCiz(o.binalar.includes(i) ? o.yon : '')}${i + 1}. bina</button>`).join('')}</div>
-    <div class="label">Neresinde?</div><div class="chips">${YON.map(y => chip('yon', y, y === o.yon)).join('')}<button type="button" class="chip" data-olayyok aria-pressed="${o.yok}">Olay yok</button></div>`;
+
 }
 
 // --- Sekmeler ---
@@ -193,6 +199,7 @@ function cizSekme() {
 }
 function sekmeAc(s) {
   if (s === 'bina' && !e.afet) { toast('Önce afet türünü seç, binalar sonra açılır.'); s = 'olay'; }
+  if(sekme==='not'&&s!=='not'&&mic){micDur();micKaydet(true);}
   sekme = s; cizSekme(); scrollTo(0, 0);
 }
 
@@ -220,7 +227,7 @@ function formAc(k, eski) {
   $('afetTarihi').value = e.afetTarihi; $('etutTarihi').value = e.etutTarihi; $('afetTarihi').max = $('etutTarihi').max = gun();
   $('notInput').value = e.not || '';
   $('tcRapor').checked=false; cizAlan();
-  $('micStatus').textContent = '';
+  micDugme(false);
   $('formTitle').textContent = eski ? 'Etüdü düzenle' : 'Yeni etüt';
   $('deleteBtn').hidden = false;
   seciliBina = 0;
@@ -331,21 +338,14 @@ let haritaUrl=null;
 function cizAlan(){
   if(haritaUrl)URL.revokeObjectURL(haritaUrl);haritaUrl=null;
   if(!e)return;
-  const a=e.alanSiniri||[],g=e.haritaGorsel;
-  $('alanStatus').textContent=a.length? a.length+' köşe, yaklaşık '+Math.round(RAPOR.alan(a))+' m². Saha çizimi, kesin sınır değildir.':'Sahada gözlenen yaklaşık sınırı haritada işaretleyin.';
+  const g=e.haritaGorsel;
   $('haritaKaynak').value=g?.kaynak||e.haritaKaynak||'';
   $('haritaTarih').value=g?.tarih||e.haritaTarih||'';
   $('haritaOnizleme').replaceChildren();
   if(g?.blob){haritaUrl=URL.createObjectURL(g.blob);const im=new Image();im.src=haritaUrl;im.alt='Eklenen harita görüntüsü';im.className='harita-resim';$('haritaOnizleme').append(im);const btn=document.createElement('button');btn.type='button';btn.className='btn secondary small';btn.textContent='Görüntüyü kaldır';btn.onclick=()=>{e.haritaGorsel=null;cizAlan();taslakYaz();};$('haritaOnizleme').append(btn);}
 }
-$('alanBtn').onclick=()=>{
-  if(!e?.konum)return toast('Önce etüt konumu alın.');
-  const k=e, q=[k.konum.boylam,k.konum.enlem];
-  AMB.ac({nokta:q,alan:k.alanSiniri||[],onAlan:p=>{if(e!==k)return;k.alanSiniri=p;cizAlan();taslakYaz();}});
-};
 function indir(blob,ad){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=ad;a.click();setTimeout(()=>URL.revokeObjectURL(u),60000);}
 function raporAd(k,uzanti){return 'Etut_'+(k.ilce||'Rize').replace(/[^a-zA-Z0-9ğüşıöçĞÜŞİÖÇ_-]/g,'_')+'_'+(k.etutTarihi||gun())+'_'+k.id.slice(0,8)+'.'+uzanti;}
-$('kmlBtn').onclick=()=>{if(!e?.konum&&!e?.alanSiniri?.length)return toast('Önce konum veya sınır kaydedin.');indir(new Blob([RAPOR.kml(e)],{type:'application/vnd.google-earth.kml+xml'}),raporAd(e,'kml'));};
 for(const [id,key] of [['haritaKaynak','kaynak'],['haritaTarih','tarih']]) $(id).oninput=ev=>{if(e.haritaGorsel)e.haritaGorsel[key]=ev.target.value;else e[id]=ev.target.value;taslakYaz();};
 $('haritaInput').onchange=async ev=>{
   const f=ev.target.files[0],k=e; ev.target.value='';if(!f||!k)return;
@@ -409,83 +409,130 @@ async function fotoEkle(input) {
   if (e === k) { cizFoto(); taslakYaz(); }
 }
 
-// --- Konuşarak not: her dinleme oturumu önceki metnin SONUNDAN devam eder ---
+// --- Konuşarak not: her oturum önceki metnin SONUNDAN devam eder ---
 const Tanima = window.SpeechRecognition || window.webkitSpeechRecognition;
-const KLAVYE = 'Not alanına dokunup klavyedeki mikrofon tuşuyla da konuşabilirsin.';
-let mic = null, micSonDurdurma=0;
-function micDur(mesaj = '') {
-  const eski = mic;
-  // Önce oturumu geçersizleştir: eski motorun geç gelen callback'i yeni metni değiştiremez.
-  mic = null;
-  if(eski){
-    micSonDurdurma=Date.now();clearTimeout(eski.timer);
-    const r=eski.engine;
-    eski.engine=null;
-    if(r){r.onresult=null;r.onend=null;r.onstart=null;r.onerror=null;try{r.abort();}catch{try{r.stop();}catch{}}}
-  }
-  $('micBtn').setAttribute('aria-pressed','false');
-  $('micYazi').textContent='Konuşarak yaz';
+const KLAVYE = 'Alternatif: not alanındaki iPhone klavyesinin mikrofon tuşunu kullan.';
+let mic = null;
+function micDugme(dinliyor, mesaj='') {
+  $('micBtn').setAttribute('aria-pressed',String(dinliyor));
+  $('micYazi').textContent=dinliyor?'Durdur':$('notInput').value?'Devam et':'Konuşarak yaz';
   $('micStatus').textContent=mesaj;
 }
 function notEkle(once,son){
   const a=String(once??''),b=String(son??'').trim();
   return !b?a:a+(a&&!/\s$/.test(a)?' ':'')+b;
 }
-function micBasla(){
-  if(!Tanima){$('micStatus').textContent='Bu telefonda düğmeyle konuşma desteklenmiyor. '+KLAVYE;$('notInput').focus();return;}
+function motorAyir(oturum){
+  clearTimeout(oturum.timer);clearTimeout(oturum.stopTimer);
+  const r=oturum.engine;oturum.engine=null;
+  if(r){r.onresult=r.onend=r.onstart=r.onerror=null;try{r.abort();}catch{}}
+}
+// Formdan ayrılma, elle yazma ve izin hatasında geç kalan callback'leri iptal et.
+// Görünür son metin oturumun etüt nesnesinde zaten kaydedilmiştir.
+function micDur(mesaj=''){
+  const eski=mic;mic=null;if(eski)motorAyir(eski);
+  micDugme(false,mesaj);
+}
+function micKaydet(hemen=false){
   if(!e)return;
-  // Metni textarea'dan al; klavyeyle yazılmış son karakterler de kaybolmaz.
-  e.not=$('notInput').value;
-  const oturum={etut:e,engine:null,timer:0,bos:0,tekrar:0};
-  mic=oturum;
-  $('micBtn').setAttribute('aria-pressed','true');
-  $('micYazi').textContent='Durdur';
-  $('micStatus').textContent='Mikrofon açılıyor…';
-  function dinle(){
-    if(mic!==oturum||e!==oturum.etut)return;
-    let r;
-    try{r=new Tanima();}catch(x){console.error(x);micDur('Mikrofon açılamadı. '+KLAVYE);return;}
-    oturum.engine=r;
-    // Her tanıma döngüsünün tek, değişmeyen başlangıç metni vardır.
-    // Önceki döngüdeki son görünür metin yeni döngünün başlangıcıdır.
-    const taban=String(oturum.etut.not??'');
-    let duydu=false;
-    const aktif=()=>mic===oturum&&oturum.engine===r&&e===oturum.etut;
-    r.lang='tr-TR';r.interimResults=true;r.continuous=false;
-    r.onstart=()=>{if(aktif()){oturum.tekrar=0;$('micStatus').textContent='Dinliyorum, konuşabilirsin.';}};
-    r.onresult=ev=>{
-      if(!aktif())return;
-      // Tüm bu döngünün sonuçlarını baştan kur: ara ve nihai sonuç tekrarları çoğalmaz.
-      const soz=Array.from(ev.results??[]).map(x=>String(x?.[0]?.transcript??'').trim()).filter(Boolean).join(' ');
-      if(!soz)return;
-      duydu=true;
-      oturum.etut.not=notEkle(taban,soz);
-      $('notInput').value=oturum.etut.not;
-      $('notInput').scrollTop=$('notInput').scrollHeight;
-      taslakYaz();
-    };
-    r.onerror=ev=>{
-      if(!aktif())return;
-      if(ev.error==='no-speech')return; // onend yeni döngüyü başlatabilir
-      if(ev.error==='aborted' && oturum.tekrar<1){oturum.tekrar++;oturum.engine=null;oturum.timer=setTimeout(dinle,300);return;}
-      const mesaj=ev.error==='not-allowed'||ev.error==='service-not-allowed'?'Mikrofon izni veya konuşma servisi kullanılamadı. '+KLAVYE:
-        ev.error==='network'?'Konuşma tanıma bağlantı istiyor. Bağlantı yoksa yazarak devam et.':
-        'Konuşma kesildi. Yeniden basarak kaldığın yerden devam edebilirsin.';
-      micDur(mesaj);
-    };
-    r.onend=()=>{
-      if(!aktif())return;
-      // Görünür son metin saklı. Yeni motor yeni oturum olarak başlar.
-      oturum.engine=null;oturum.bos=duydu?0:oturum.bos+1;
-      if(oturum.bos>=3){micDur('Ses gelmediği için dinleme durdu. Tekrar basarak devam edebilirsin.');return;}
-      $('micStatus').textContent='Dinlemeye devam ediliyor…';
-      // iOS eski tanıma nesnesi henüz kapanırken start() çağrılmasın.
-      oturum.timer=setTimeout(dinle,200);
-    };
-    try{r.start();}catch(x){console.error(x);if(x.name==='InvalidStateError'&&oturum.tekrar<1){oturum.tekrar++;oturum.engine=null;oturum.timer=setTimeout(dinle,300);}else micDur('Mikrofon yeniden açılamadı. Tekrar dokun veya '+KLAVYE);}
+  // Çok uzun metnin her kısmi hecesinde tam IndexedDB kopyası sıraya yığılmasın.
+  // Her 400ms'de ilerleme, her kesin sonuçta ve duruşta anında kaydet.
+  if(hemen){clearTimeout(taslakT);taslakT=0;taslakYaz();return;}
+  if(!taslakT)taslakT=setTimeout(()=>{taslakT=0;taslakYaz();},400);
+}
+function micDinle(o){
+  if(mic!==o||e!==o.etut||!o.istiyor)return;
+  clearTimeout(o.timer);o.stopping=false;
+  let r;
+  try{r=new Tanima();}catch(x){micDur('Mikrofon açılamadı. '+KLAVYE);return;}
+  o.engine=r;
+  const taban=String(e.not??'');let duydu=false;
+  const aktif=()=>mic===o&&o.engine===r&&e===o.etut;
+  const bitir=()=>{
+    if(!aktif())return;
+    clearTimeout(o.stopTimer);o.engine=null;
+    r.onresult=r.onend=r.onstart=r.onerror=null;
+    micKaydet(true);
+    if(!o.istiyor){mic=null;micDugme(false,'Not saklandı. Devam et ile yeniden konuşabilirsin.');return;}
+    o.stopping=false;
+    o.bos=duydu?0:o.bos+1;
+    micDugme(true,'Dinleme yeniden açılıyor…');
+    // Sessizlik nedeniyle tarayıcı kendiliğinden kapatsa bile kullanıcı durdurana kadar
+    // yeniden dene; her boş oturumda artan kısa bekleme, re-start fırtınasını önler.
+    o.timer=setTimeout(()=>micDinle(o),duydu?180:Math.min(1800,300+o.bos*200));
+  };
+  r.lang='tr-TR';r.interimResults=true;r.continuous=true;
+  r.onstart=()=>{if(aktif()){o.tekrar=0;micDugme(o.istiyor,o.stopping?'Son sözler alınıyor…':'Dinliyorum, konuşabilirsin.');}};
+  r.onresult=ev=>{
+    if(!aktif())return;
+    // Web Speech sonuçları bir oturumun tüm kesin + geçici sonuç listesidir.
+    // Kısmi sözcük düzeltilince önceki sürüm yinelenmez; eski oturumlar tabanda kalır.
+    const son=Array.from(ev.results??[]).map(x=>String(x?.[0]?.transcript??'').trim()).filter(Boolean).join(' ');
+    if(!son)return; // servis boş ara sonuç döndürürse görünen son metni koru
+    duydu=true;o.bos=0;
+    o.etut.not=notEkle(taban,son);
+    $('notInput').value=o.etut.not;
+    $('notInput').scrollTop=$('notInput').scrollHeight;
+    const kesin=Array.from(ev.results??[]).slice(ev.resultIndex??0).some(x=>x.isFinal);
+    micKaydet(kesin);
+  };
+  r.onend=bitir;
+  r.onerror=ev=>{
+    if(!aktif())return;
+    if(ev.error==='no-speech')return; // normal onend otomatik yeniden açar
+    if(o.stopping&&ev.error==='aborted'){bitir();return;}
+    if(ev.error==='aborted'&&o.tekrar<3){o.tekrar++;bitir();return;}
+    const mesaj=ev.error==='not-allowed'||ev.error==='service-not-allowed'?
+      'Mikrofon iznini veya tarayıcının konuşma hizmetini kontrol et. '+KLAVYE:
+      ev.error==='network'?'Konuşma hizmetinde bağlantı sorunu. Not korundu; Devam et ile yeniden dene. '+KLAVYE:
+      'Konuşma hizmeti kesildi. Not korundu; Devam et ile yeniden dene. '+KLAVYE;
+    micKaydet(true);micDur(mesaj);
+  };
+  try{r.start();}catch(x){
+    if(!aktif())return;
+    o.engine=null;r.onresult=r.onend=r.onstart=r.onerror=null;
+    // İlk start kullanıcı dokunuşuyla eşzamanlı; eski motor kapanmadıysa kısa tekrar.
+    if(x.name==='InvalidStateError'&&o.tekrar<3){o.tekrar++;o.timer=setTimeout(()=>micDinle(o),250*o.tekrar);}
+    else {micKaydet(true);micDur('Mikrofon açılamadı. Tekrar dokun. '+KLAVYE);}
   }
-  const bekle=Math.max(0,250-(Date.now()-micSonDurdurma));
-  if(bekle)oturum.timer=setTimeout(dinle,bekle);else dinle();
+}
+function micBasla(){
+  if(!e)return;
+  if(!Tanima){micDugme(false,'Bu tarayıcıda uygulama mikrofonu desteklenmiyor. '+KLAVYE);klavyeSon();return;}
+  if(mic?.stopping){
+    // stop() sonucu henüz geliyor. Son sözler kaybolmadan motor kapanınca başla.
+    mic.istiyor=true;micDugme(true,'Son sözler tamamlanıyor, sonra dinlenecek…');return;
+  }
+  e.not=$('notInput').value;
+  const o={etut:e,engine:null,timer:0,stopTimer:0,bos:0,tekrar:0,istiyor:true,stopping:false};
+  mic=o;micDugme(true,'Mikrofon açılıyor…');micDinle(o);
+}
+function micDurdur(){
+  const o=mic;if(!o)return;
+  o.istiyor=false;clearTimeout(o.timer);
+  micKaydet(true);
+  if(o.stopping){micDugme(false,'Son sözler tamamlanıyor…');return;}
+  const r=o.engine;
+  if(!r){micDur('Not saklandı. Devam et ile yeniden konuşabilirsin.');return;}
+  o.stopping=true;micDugme(false,'Son sözler tamamlanıyor…');
+  // stop() son konuşmayı yazıya çevirmeye çalışır; abort() sonucu atar.
+  // Sonucun hiç gelmediği tarayıcılarda mevcut metni sakla ve düğmeyi kilitleme.
+  o.stopTimer=setTimeout(()=>{
+    if(mic!==o||o.engine!==r)return;
+    const devam=o.istiyor;motorAyir(o);o.stopping=false;
+    micKaydet(true);
+    if(devam){micDugme(true,'Mikrofon açılıyor…');micDinle(o);}
+    else{mic=null;micDugme(false,'Not saklandı. Devam et ile yeniden konuşabilirsin.');}
+  },2000);
+  try{r.stop();}catch{
+    const devam=o.istiyor;motorAyir(o);o.stopping=false;
+    if(devam)micDinle(o);else{mic=null;micDugme(false,'Not saklandı. Devam et ile yeniden konuşabilirsin.');}
+  }
+}
+function klavyeSon(){
+  micDur('Klavye açıldığında mikrofon simgesine dokun; imleç notun sonunda.');
+  const t=$('notInput');t.focus();t.setSelectionRange(t.value.length,t.value.length);
+  t.scrollTop=t.scrollHeight;
 }
 
 // --- İlçe ve köy seçimi (aynı liste penceresi) ---
@@ -554,10 +601,10 @@ function yedektenCoz(k) {
   }
   b.binalar = k.binalar.map(x => ({ 
     yapi: YAPI.includes(x.yapi) ? x.yapi : '',
+    olayYon: [...YON,'Olay yok'].includes(x.olayYon) ? x.olayYon : '',
     katlar: x.katlar.map(y => ({ no: Math.trunc(+y.no) || 0, konut: Math.max(0, Math.trunc(+y.konut) || 0), kisiler: y.kisiler.map(p => ({ ad: yazi(p.ad), tc: yazi(p.tc) })) }))
   }));
   if (b.binalar.some(x => !x.katlar.length)) throw new Error('katsız bina');
-  b.olay = { yok: !!k.olay?.yok, binalar: (k.olay?.binalar || []).filter(i => b.binalar[i]), yon: YON.includes(k.olay?.yon) ? k.olay.yon : '' };
   b.fotolar = (k.fotolar || []).map(f => {
     const [bas, veri] = f.veri.split(',');
     if (!/^data:image\/jpeg;base64$/.test(bas)) throw new Error('fotoğraf türü');
@@ -617,7 +664,6 @@ document.addEventListener('click', ev => {
   if(d.id) return etutleriBirlesik().then(t=>{const k=t.find(x=>x.id===d.id);if(k)formAc(k,k._kayitli);});
   if(d.parselAday!==undefined && e) return parselAdaySec(+d.parselAday);
   if (!e) return;
-  const o = e.olay;
   if (d.ilce) { if (e.ilce !== d.ilce) { e.ilce = d.ilce; e.koy = ''; hafiza.yaz('ilce', d.ilce); } cizYer(); taslakYaz(); return secimAc('koy'); }
   if (d.koy) {
     e.koy = d.koy;
@@ -639,10 +685,10 @@ document.addEventListener('click', ev => {
     f(); bitir();
   };
   if (d.kisi) return kisiAc(kat, d.kisi === 'yeni' ? kat.kisiler.length : +d.kisi);
-  if (d.kutu) { seciliBina = +d.kutu; cizBinalar(); return odak(b); }
+  if (d.kutu !== undefined) { seciliBina = +d.kutu; cizBinalar(); return odak(b); }
   if (d.step === 'bina') {
     if (d.d === '1') e.binalar.push(yeniBina());
-    else return sil(binaKisi(e.binalar.at(-1)).length, `${e.binalar.length}. bina`, () => { e.binalar.pop(); o.binalar = o.binalar.filter(i => i < e.binalar.length); });
+    else return sil(binaKisi(e.binalar.at(-1)).length, `${e.binalar.length}. bina`, () => { e.binalar.pop(); });
   } else if (d.step === 'kat') {
     if (d.d === '1') bina.katlar.push(yeniKat(bina.katlar.at(-1).no + 1));
     else return sil(bina.katlar.at(-1).kisiler.length, katAdi(bina.katlar.at(-1).no), () => bina.katlar.pop());
@@ -651,9 +697,7 @@ document.addEventListener('click', ev => {
     bina.katlar.unshift(yeniKat(-1));
   } else if (d.step === 'konut') kat.konut += +d.d;
   else if (d.yapi) bina.yapi = bina.yapi === d.yapi ? '' : d.yapi;
-  else if (d.ev) { const i = +d.ev; o.yok = false; o.binalar = o.binalar.includes(i) ? o.binalar.filter(x => x !== i) : [...o.binalar, i].sort((a, c) => a - c); }
-  else if (d.yon) { o.yok = false; o.yon = o.yon === d.yon ? '' : d.yon; if (o.yon && e.binalar.length === 1) o.binalar = [0]; }
-  else if ('olayyok' in d) e.olay = { yok: !o.yok, binalar: [], yon: '' };
+  else if (d.yon) bina.olayYon = bina.olayYon === d.yon ? '' : d.yon;
   else return;
   bitir();
 });
@@ -680,9 +724,11 @@ $('confirmOk').onclick = () => { $('confirmDialog').close(); onayla?.(); };
 $('gpsBtn').onclick = gpsAl;
 $('ilceBtn').onclick = () => secimAc('ilce');
 $('koyBtn').onclick = () => secimAc('koy');
-$('micBtn').onclick = () => { if (mic) micDur(); else micBasla(); };
+$('micBtn').onclick = () => { if (mic?.istiyor) micDurdur(); else micBasla(); };
+$('klavyeMic').onclick=klavyeSon;
 // Elle yazmaya başlanınca dinleme kapanır ki yazılanın üzerine yazılmasın.
-$('notInput').oninput = ev => { if (mic) micDur(); e.not = ev.target.value; taslakYaz(); };
+$('notInput').oninput = ev => { if (mic) micDur(); e.not = ev.target.value; micDugme(false); taslakYaz(); };
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&mic){micDur('Dinleme duraklatıldı. Devam et ile aç.');micKaydet(true);}});
 $('koySearch').oninput = koyListe;
 $('ileriBtn').onclick = () => {
   const n = SEKME.findIndex(s => s[0] === sekme);
@@ -714,6 +760,72 @@ $('pickBtn').onclick = $('ambResult').onclick = haritaSec;
 $('ambBtn').onclick = () => AMB.ac({});
 const ag = () => { $('netBadge').textContent = navigator.onLine ? 'Çevrimiçi' : 'Çevrimdışı'; };
 addEventListener('online', ag); addEventListener('offline', ag);
+
+// --- Ekranı açık tut: yalnızca bu uygulama görünürken, varsayılan açık ---
+let ekranIstiyor=hafiza.al('ekrani-acik-tut',true)!==false;
+let ekranKilit=null, ekranBekleyen=false, ekranNesil=0, ekranSayfaAktif=true;
+let ekranHata='', ekranSonDeneme=0;
+const ekranDestek=()=>typeof navigator.wakeLock?.request==='function';
+const ekranGorunur=()=>ekranSayfaAktif&&!document.hidden;
+const ekranEtkin=()=>!!ekranKilit&&!ekranKilit.released;
+function ekranCiz(){
+  const b=$('ekranAcikBtn'), aktif=ekranEtkin();
+  b.setAttribute('aria-pressed',String(ekranIstiyor));
+  b.dataset.active=String(aktif);
+  b.textContent=aktif?'Ekran açık tutuluyor':!ekranIstiyor?'Ekran: normal':!ekranDestek()?'Ekran: destek yok':ekranBekleyen?'Ekran: bekleniyor':'Ekran: beklemede';
+  $('ekranAcikDurum').textContent=!ekranIstiyor||aktif?'':!ekranDestek()?'Otomatik Kilit ayarını kullanın.':ekranHata;
+}
+function ekranBirak(){
+  ++ekranNesil;
+  const k=ekranKilit; ekranKilit=null;
+  if(k&&!k.released)k.release().catch(()=>{});
+  ekranCiz();
+}
+async function ekranIste(){
+  if(!ekranIstiyor||!ekranGorunur()||!ekranDestek()||ekranEtkin()||ekranBekleyen){ekranCiz();return;}
+  ekranBekleyen=true; ekranHata=''; ekranSonDeneme=Date.now(); const nesil=ekranNesil;
+  ekranCiz();
+  try{
+    const k=await navigator.wakeLock.request('screen');
+    if(nesil!==ekranNesil||!ekranIstiyor||!ekranGorunur()){
+      if(!k.released)await k.release().catch(()=>{});
+    }else if(!k.released){
+      ekranKilit=k;
+      k.addEventListener('release',()=>{
+        if(ekranKilit!==k)return;
+        ekranKilit=null;
+        ekranHata=ekranGorunur()?'Telefon kilidi bıraktı; ekrana dokunarak tekrar deneyin.':'';
+        ekranCiz();
+      });
+    }else{
+      ekranHata='Telefon kilidi bıraktı; ekrana dokunarak tekrar deneyin.';
+    }
+  }catch{
+    if(nesil===ekranNesil)ekranHata='Telefon izin vermedi; tekrar deneyin veya Otomatik Kilit ayarına bakın.';
+  }finally{
+    ekranBekleyen=false; ekranCiz();
+    // Bekleyen istek sırasında sayfa yeniden görünür olduysa yeni nesli başlat.
+    if(nesil!==ekranNesil&&ekranIstiyor&&ekranGorunur())void ekranIste();
+  }
+}
+$('ekranAcikBtn').onclick=()=>{
+  ekranIstiyor=!ekranIstiyor; hafiza.yaz('ekrani-acik-tut',ekranIstiyor);
+  ekranHata='';
+  if(!ekranIstiyor)ekranBirak();else void ekranIste();
+};
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){ekranHata='';ekranBirak();}
+  else void ekranIste();
+});
+addEventListener('pagehide',()=>{ekranSayfaAktif=false;ekranHata='';ekranBirak();});
+addEventListener('pageshow',()=>{ekranSayfaAktif=true;void ekranIste();});
+// Sistem düşük güç vb. nedenle serbest bırakırsa sürekli istek döngüsü yoktur.
+// Bir sonraki gerçek kullanıcı etkileşiminde yeniden denenir.
+document.addEventListener('pointerup',ev=>{
+  if(ev.target.closest?.('#ekranAcikBtn'))return;
+  if(ekranIstiyor&&!ekranEtkin()&&Date.now()-ekranSonDeneme>1500)void ekranIste();
+});
+void ekranIste();
 
 (async () => {
   ag();
