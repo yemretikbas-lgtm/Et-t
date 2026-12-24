@@ -1,4 +1,4 @@
-ETÜT NOTLARI v0.5.0 - KURULUM / GÜNCELLEME
+ETÜT NOTLARI v0.5.2 - KURULUM / GÜNCELLEME
 
 1. MEVCUT TELEFONDA önce "Yedekle" ile yedeği güvenli konuma alın.
 2. Mevcut GitHub Pages deposunun ana dizinindeki dosyaları bu ZIP'ten çıkan dosyalarla güncelleyin. ZIP'in kendisini yüklemeyin. Başka bir depo/adres kullanırsanız tarayıcının yerel kayıtları otomatik taşınmaz; yedekten almanız gerekir.
@@ -20,5 +20,7 @@ YEDEK / GİZLİLİK:
 WORD RAPORU / AFET SINIRI:
 - Etüdün Yer sekmesinde "Haritada sınır çiz"e basın. Haritayı hedef çarpısının altına kaydırın, her köşe için "Köşe ekle"ye dokunun. En az üç köşeyi kaydedin; sınır kendi kendini kesmemelidir. "KML indir" ile nokta ve işaretli sınırı Google Earth Pro gibi destekleyen uygulamalarda açabilirsiniz. KML kişisel kimlik bilgisi içermez.
 - Google Earth Pro'da KML'yi açtıktan sonra kullanım koşullarına uygun olarak elde ettiğiniz, atıf bilgisi korunan harita görüntüsünü dışa aktarabilirsiniz. Ayrıca kurumunuzun izinli ortofotosunu ekleyebilirsiniz. Yer sekmesinde kaynağı ve tarihi girip JPG/PNG görüntü ekleyin. Google Earth görüntüsü izinsiz çekilmez; uydu görüntüsü yoksa rapora yalnızca nokta/sınır krokisi girer.
-- Not ve foto sekmesinde saha notlarını ve gerçek teknik değerlendirmenizi yazın. Program mevcut kayıtlardan düzenlenebilir .docx rapor taslağı oluşturur, ölçüm/jeoteknik hesap/hasar derecesi veya idari karar uydurmaz. Word raporunda bina-kat-konut-oturan tablosu, saha fotoğrafları, varsa krokisi ve görüntüsü ile ekip imza alanları bulunur. TC numarası varsayılan olarak rapora girmez; yalnızca yetkili ihtiyaç varsa işaretleyin.
+- Not ve foto sekmesinde saha notlarını, teknik değerlendirme ve önerilerinizi tek kutuda yazın veya konuşun. Eski iki kutuda bulunan metinler tek notta birleştirilir. Program mevcut kayıtlardan düzenlenebilir .docx rapor taslağı oluşturur, ölçüm/jeoteknik hesap/hasar derecesi veya idari karar uydurmaz. Word raporunda bina-kat-konut-oturan tablosu, saha fotoğrafları, varsa krokisi ve görüntüsü ile ekip imza alanları bulunur. TC numarası varsayılan olarak rapora girmez; yalnızca yetkili ihtiyaç varsa işaretleyin.
 - Rapor, KML ve çizimler çevrimdışı hazırlanır. Gerçek saha belgelerini yetkisiz platformlara yüklemeyin. Rapor taslağı sorumlu mühendis tarafından kontrol edilmeden imzalanmamalıdır.
+
+MİKROFON: Durdurup yeniden başlatıldığında önceki not korunur; yeni konuşma metnin sonuna eklenir. Not alanında uygulamaya ait karakter sınırı yoktur. Telefonun depolama alanı ve tarayıcının konuşma tanıma servisi kendi sınırlamalarına tabidir.

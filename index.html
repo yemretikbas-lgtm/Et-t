@@ -13,7 +13,7 @@
 </head>
 <body>
 <header class="topbar">
-  <div><strong>Etüt Notları</strong><small>Rize AFAD saha kaydı, sürüm 0.5.0</small></div>
+  <div><strong>Etüt Notları</strong><small>Rize AFAD saha kaydı, sürüm 0.5.2</small></div>
   <span id="netBadge" class="badge">Hazırlanıyor</span>
 </header>
 
@@ -129,11 +129,9 @@
 
     <div id="bolum-not" role="tabpanel" aria-labelledby="tab-not">
     <div class="card form-card">
-      <div class="row"><h3><label for="notInput">Saha notları</label></h3><button type="button" class="btn secondary small mic" id="micBtn" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="micYazi">Konuşarak yaz</span></button></div>
-      <textarea id="notInput" rows="5" placeholder="Yaz ya da konuş"></textarea>
+      <div class="row"><h3><label for="notInput">Saha notları ve değerlendirme</label></h3><button type="button" class="btn secondary small mic" id="micBtn" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="micYazi">Konuşarak yaz</span></button></div>
+      <textarea id="notInput" rows="8" placeholder="Saha gözlemleri, değerlendirme ve öneriler — yaz ya da konuş"></textarea>
       <p id="micStatus" class="hint" role="status"></p>
-      <label for="teknikInput">Teknik değerlendirme ve öneriler (ekip tarafından doldurulur)</label>
-      <textarea id="teknikInput" rows="4" placeholder="Gözlem, değerlendirme ve önerilen tedbirler"></textarea>
     </div>
 
     <div class="card form-card">

@@ -73,6 +73,14 @@ const RAPOR = (() => {
     }catch{}
     return [4,3];
   }
+  // Eski iki kutunun içeriğini kayıpsız tek not alanına taşı.
+  function notMetni(k){
+    const a=typeof k?.not==='string'?k.not:'', b=typeof k?.teknik==='string'?k.teknik:'';
+    if(!b) return a;
+    if(!a) return b;
+    if(a===b) return a;
+    return a+'\n\n'+b;
+  }
   async function word(k,opt={}){
     const files={},imgrels=[],doc=[],bina=k.binalar||[],roles=opt.roles||{};
     let imgId=0;
@@ -92,7 +100,7 @@ const RAPOR = (() => {
     doc.push(p(olay?.yok?'Olay konumu alanında “Olay yok” işaretlenmiştir.':olay?.yon&&olay.binalar?.length?`Olay yeri, ${olay.binalar.map(i=>i+1+'. bina').join(' ve ')} ${olay.yon.toLocaleLowerCase('tr-TR')} olarak kaydedilmiştir.`:'Olayın yapılara göre konumu henüz kaydedilmemiştir.'));
     doc.push(p('3. Bina, kat ve oturanlar','Heading1'));
     bina.forEach((b,i)=>(b.katlar||[]).forEach(x=>rows.push([String(i+1),val(b.yapi),katAdi(x.no),String(x.konut??''),(x.kisiler||[]).map(t=>val(t.ad)+(opt.tc&&t.tc?' (T.C.: '+t.tc+')':'')).join('\n')||'Kişi kaydı yok'])));
-    doc.push(table(rows,[900,1700,1550,1100,4388]),p('4. Saha notları ve teknik değerlendirme','Heading1'),p('Sahada kaydedilen notlar:','Heading2'),p(k.not||'Saha notu girilmemiş.'),p('Teknik değerlendirme / öneriler:','Heading2'),p(k.teknik||'Ekip tarafından tamamlanacaktır. Zemin durumu, hareketin boyutları, yapılara etkileri ve gerekli tedbirler saha gözlemleri, ölçümler ve ilgili etüt verileri doğrultusunda değerlendirilmelidir.'),p('Not: Bu metin girilen saha kayıtlarından oluşturulan düzenlenebilir taslaktır. Kaydedilmemiş ölçüm, hasar derecesi, stabilite sonucu veya idari karar varsayılmamıştır.'));
+    doc.push(table(rows,[900,1700,1550,1100,4388]),p('4. Saha notları ve teknik değerlendirme','Heading1'),p(notMetni(k)||'Saha notu ve değerlendirme girilmemiş.'),p('Not: Bu metin girilen saha kayıtlarından oluşturulan düzenlenebilir taslaktır. Kaydedilmemiş ölçüm, hasar derecesi, stabilite sonucu veya idari karar varsayılmamıştır.'));
     if(k.alanSiniri?.length||k.konum||k.haritaGorsel){
       doc.push(p('5. Konum ve afet alanı','Heading1'));
       if(polygonGecerli(k.alanSiniri))doc.push(p('Ekip tarafından işaretlenen yaklaşık sınır: '+k.alanSiniri.length+' köşe, yaklaşık '+Math.round(alan(k.alanSiniri))+' m². Ölçülmüş kesin afet sınırı yerine geçmez.'));
@@ -112,5 +120,5 @@ const RAPOR = (() => {
     files['[Content_Types].xml']='<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>';
     return zip(files);
   }
-  return {word,kml,alan,polygonGecerli,kroki};
+  return {word,kml,alan,polygonGecerli,kroki,notMetni};
 })();
