@@ -48,7 +48,7 @@ const AMB = (() => {
 
   // --- Harita: harita kaydırılır, seçilen nokta her zaman ortadaki işarettir. ---
   const $ = id => document.getElementById(id);
-  let sahaVeri=null, ayarDegisince=null;
+  let sahaVeri=null;
   let z = 18, c = [40.52, 41.02], gps = null, secince = null, tiles = new Map();
   let katman='yol', ayar=null, izleme=null, oturum=0, gpsSeri=0, ortala=false, pusula=null, pusulaIzin=false, pusulaDinliyor=false, pusulaTimer=null, yonMesaj='', gpsMesaj='';
   const gecersiz=v=>typeof v!=='number'||!Number.isFinite(v);
@@ -69,8 +69,10 @@ const AMB = (() => {
     const n=2**z; x=((x%n)+n)%n;
     if(katman==='uydu'&&ayar?.provider==='maptiler')return 'https://api.maptiler.com/maps/hybrid-v4/256/'+z+'/'+x+'/'+y+'.png?key='+encodeURIComponent(ayar.key);
     if(katman==='uydu'&&ayar?.provider==='wms')return wmsUrl(ayar.url,ayar.layer,z,x,y);
+    if(katman==='uydu')return SAHA.karo('World_Imagery',z,x,y);
     return 'https://tile.openstreetmap.org/'+z+'/'+x+'/'+y+'.png';
   }
+  const enYakin=()=>katman==='yol'?19:ayar?20:18;
   function katmanYazi(){
     const uydu=katman==='uydu';
     $('mapLayer').textContent=uydu?'Yol':'Uydu';
@@ -80,18 +82,18 @@ const AMB = (() => {
     if(isTiler&&!logo.firstElementChild.getAttribute('src'))logo.firstElementChild.src='https://api.maptiler.com/resources/logo.svg';
     const credit=$('mapCredit');
     if(isTiler)credit.innerHTML='<a href="https://www.maptiler.com/copyright/" target="_blank" rel="noopener">© MapTiler</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · © Maxar / görüntü sağlayıcıları';
-    else if(uydu&&ayar?.provider==='wms')credit.textContent=ayar.credit;
+    else if(uydu)credit.textContent=ayar?ayar.credit:SAHA.ESRI_ATIF;
     else credit.innerHTML='<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>';
-    $('mapTileStatus').textContent=!uydu&&!ayar?'Uydu için Altlık ayarı gerekli.':uydu?'Uydu / ortofoto görüntüsü':'Yol haritası';
+    $('mapTileStatus').textContent=uydu?'Uydu / ortofoto görüntüsü':'Yol haritası';
   }
-  function katmanSec(k){katman=k==='uydu'&&ayar?'uydu':'yol';if(katman==='yol')z=Math.min(z,19);for(const im of tiles.values())im.remove();tiles.clear();katmanYazi();ciz();}
+  function katmanSec(k){katman=k;z=Math.min(z,enYakin());for(const im of tiles.values())im.remove();tiles.clear();katmanYazi();ciz();}
   function uyduPanel(){
     $('mapLayerPanel').hidden=false;$('mapLayerError').textContent='';
     $('mapProvider').value=ayar?.provider||'maptiler';$('mapKey').value=ayar?.key||'';$('mapWmsUrl').value=ayar?.url||'';$('mapWmsLayer').value=ayar?.layer||'';$('mapWmsCredit').value=ayar?.credit||'';$('mapWmsExport').checked=ayar?.exportAllowed===true;
     providerCiz();ciz();
   }
   function providerCiz(){const w=$('mapProvider').value==='wms';$('mapWmsSettings').hidden=!w;$('mapTilerSettings').hidden=w;}
-  $('mapLayer').onclick=()=>{if(katman==='uydu')katmanSec('yol');else if(ayar)katmanSec('uydu');else uyduPanel();};
+  $('mapLayer').onclick=()=>{if(katman==='uydu')katmanSec('yol');else katmanSec('uydu');};
   $('mapLayerAyar').onclick=uyduPanel;
   $('mapProvider').onchange=providerCiz;
   $('mapLayerCancel').onclick=()=>{$('mapLayerPanel').hidden=true;$('mapKey').value='';ciz();};
@@ -107,7 +109,7 @@ const AMB = (() => {
         a={provider:'maptiler',key};
       }
       if(!ayarSakla(a))throw Error('Bu cihaz ayarı saklayamadı.');
-      ayar=a;$('mapLayerPanel').hidden=true;$('mapKey').value='';katmanSec('uydu');ayarDegisince?.();
+      ayar=a;$('mapLayerPanel').hidden=true;$('mapKey').value='';katmanSec('uydu');
     }catch(x){$('mapLayerError').textContent=x.message;}
   };
   function ekranAcisi(){const a=window.screen?.orientation?.angle;return typeof a==='number'?a:typeof window.orientation==='number'?window.orientation:0;}
@@ -217,7 +219,7 @@ const AMB = (() => {
           im.alt = '';
           const source=katman;
           im.onerror = () => { im.style.visibility = 'hidden'; im.dataset.hata='1';if(im.isConnected&&katman===source)$('mapTileStatus').textContent=source==='uydu'?'Uydu yüklenemedi. Bağlantı, anahtar veya WMS ayarını kontrol edin.':'Yol altlığı yüklenemedi.'; };
-          im.onload=()=>{if(im.isConnected&&katman===source&&!Array.from(tiles.values()).some(t=>t.dataset.hata))$('mapTileStatus').textContent=source==='uydu'?'Uydu / ortofoto görüntüsü':ayar?'Yol haritası':'Uydu için Altlık ayarı gerekli.';};
+          im.onload=()=>{if(im.isConnected&&katman===source&&!Array.from(tiles.values()).some(t=>t.dataset.hata))$('mapTileStatus').textContent=source==='uydu'?'Uydu / ortofoto görüntüsü':'Yol haritası';};
           im.src = tileUrl(z,x,y);
           $('mapTiles').append(im);
         }
@@ -241,16 +243,16 @@ const AMB = (() => {
     yaz($('mapStatus'), kontrol(c[0], c[1], 0));
   }
 
-  function ac({ nokta, konum, sec, saha, onAyar, baslik, altlikAyar }) {
-    secince = sec || null;sahaVeri=saha||null;ayarDegisince=onAyar||null;
-    konumKapat();ayar=ayarOku();katman=ayar?'uydu':'yol';for(const im of tiles.values())im.remove();tiles.clear();
+  function ac({ nokta, konum, sec, saha, baslik }) {
+    secince = sec || null;sahaVeri=saha||null;
+    konumKapat();ayar=ayarOku();katman='uydu';for(const im of tiles.values())im.remove();tiles.clear();
     $('mapLayerPanel').hidden=true;katmanYazi();
     // Recorded location sets map center, never the live blue dot.
     if (nokta) { c = [...nokta]; z = 18; } else { z = 12;ortala=true; }
     $('mapUse').hidden = !sec;
     $('mapTitle').textContent = baslik||(sec?'Noktayı evin üstüne getir':'AMB haritası');
     $('mapDialog').showModal();
-    ciz();gpsIzle();if(altlikAyar&&!ayar)uyduPanel();
+    ciz();gpsIzle();
     const O=window.DeviceOrientationEvent;
     if(O&&(pusulaIzin||typeof O.requestPermission!=='function'))pusulaDinle();
     else {yonMesaj='Yön oku için Yönü aç.';gpsCiz();}
@@ -260,7 +262,7 @@ const AMB = (() => {
   const parmak = new Map();
   let aralik = 0;
   const uzak = () => { const [a, b] = [...parmak.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-  const yakinlas = n => { z = Math.max(10, Math.min(katman==='uydu'?20:19, z + n)); ciz(); };
+  const yakinlas = n => { z = Math.max(10, Math.min(enYakin(), z + n)); ciz(); };
   const wrap = $('mapWrap');
   wrap.addEventListener('pointerdown', e => {
     if (e.target.closest('button,a')) return;

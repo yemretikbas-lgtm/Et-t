@@ -44,7 +44,7 @@ function toast(m) { $('toast').textContent = m; $('toast').classList.add('show')
 // --- Etüt ---
 let e = null, kayitli = false, urls = [];
 const yeniKat = no => ({ no, konut: no < 0 ? 0 : 1, kisiler: [] });
-const yeniBina = () => ({ yapi: '', olayYon: '', haritaKonum:null, bakisYon:null,bakisKaynak:'',bakisZaman:'',bakisDogruluk:null,bakisKural:null, katlar: [yeniKat(0)] });
+const yeniBina = () => ({ yapi: '', olayYon: '', haritaKonum:null, bakisYon:null,bakisKaynak:'',bakisZaman:'',bakisDogruluk:null,bakisKural:null,cekim:null, katlar: [yeniKat(0)] });
 const gun = (g = new Date()) => `${g.getFullYear()}-${String(g.getMonth() + 1).padStart(2, '0')}-${String(g.getDate()).padStart(2, '0')}`;
 const gunYaz = t => t.split('-').reverse().join('.');
 const yeniEtut = () => ({
@@ -78,7 +78,7 @@ function yukselt(k) {
     if (b.olayYon === undefined) b.olayYon = eski?.yok ? 'Olay yok' :
       eski?.binalar?.includes(i) && YON.includes(eski.yon) ? eski.yon : '';
     if (![...YON,'Olay yok',''].includes(b.olayYon)) b.olayYon='';
-    b.haritaKonum=SAHA.nokta(b.haritaKonum);b.bakisYon=SAHA.bakis(b.bakisYon);b.bakisKaynak=typeof b.bakisKaynak==='string'?b.bakisKaynak:'';b.bakisZaman=typeof b.bakisZaman==='string'?b.bakisZaman:'';b.bakisDogruluk=Number.isFinite(b.bakisDogruluk)?b.bakisDogruluk:null;b.bakisKural=b.bakisKural===2?2:null;
+    b.haritaKonum=SAHA.nokta(b.haritaKonum);b.cekim=SAHA.nokta(b.cekim);b.bakisYon=SAHA.bakis(b.bakisYon);b.bakisKaynak=typeof b.bakisKaynak==='string'?b.bakisKaynak:'';b.bakisZaman=typeof b.bakisZaman==='string'?b.bakisZaman:'';b.bakisDogruluk=Number.isFinite(b.bakisDogruluk)?b.bakisDogruluk:null;b.bakisKural=b.bakisKural===2?2:null;
   }
   delete k.olay;
   return k;
@@ -112,7 +112,7 @@ function eksikListe(k) {
 }
 const eksikler = k => eksikListe(k).map(x => x[1]);
 
-let taslakT = 0, taslakKuyruk = Promise.resolve(), ilkHal = null;
+let taslakT = 0, taslakIlk = 0, taslakKuyruk = Promise.resolve(), ilkHal = null;
 // Kullanıcının girdikleri; kendiliğinden gelen GPS konumu sayılmaz.
 const imza = k => JSON.stringify([k.afet, k.dilekceTarihi, !!k.dilekce, k.etutTarihi, k.ekip, k.konum?.elle ? 1 : 0, k.ilce, k.koy, k.binalar, k.not, !!k.haritaGorsel, k.fotolar.length]);
 const bosEtut = () => ilkHal !== null && imza(e) === ilkHal;
@@ -131,7 +131,12 @@ function taslakYaz(hemen = false) {
   cizSekme();
   // Her etüt kendi anahtarıyla yazılır; başka etüdün taslağı asla silinmez.
   if (hemen) taslagiSakla().catch(taslakHata);
-  else if (!taslakT) taslakT = setTimeout(() => taslagiSakla().catch(taslakHata), 600);
+  else {
+    // Yazma durunca saklanır; ara verilmezse en geç 5 saniyede bir.
+    if (!taslakT) taslakIlk = Date.now();
+    clearTimeout(taslakT);
+    taslakT = setTimeout(() => taslagiSakla().catch(taslakHata), Math.max(0, Math.min(900, 5000 - (Date.now() - taslakIlk))));
+  }
 }
 const taslakBosalt = () => { if (taslakT) taslagiSakla().catch(taslakHata); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) taslakBosalt(); });
@@ -182,7 +187,7 @@ function cizOlay() {
   const eski = e.ekip.filter(a => !EKIP_AD.includes(a));
   $('ekipList').innerHTML = [...window.EKIP, ...(eski.length ? [{ meslek: 'Diğer', kisiler: eski }] : [])].map(g => `<div class="label">${esc(g.meslek)}</div><div class="chips">${g.kisiler.map(a => chip('ekip', a, e.ekip.includes(a))).join('')}</div>`).join('');
 }
-let seciliBina = 0, yonAcik = false;
+let seciliBina = 0;
 let fotoKuyruk=Promise.resolve();
 function cizBinalar() {
   seciliBina = Math.min(seciliBina, e.binalar.length - 1);
@@ -192,72 +197,112 @@ function cizBinalar() {
   const b = e.binalar[seciliBina], bodrum = b.katlar[0].no < 0;
   $('binaDetay').innerHTML = `<h4>${seciliBina + 1}. bina</h4>
     <div class="label">Bu binaya göre afet nerede?</div>
+    <p class="hint">Binanın önünde dur, telefonun üst kenarını binaya doğrult, sonra afetin yerine dokun.</p>
     ${yonIzgara(b.olayYon, seciliBina + 1)}
     <div class="label">Yapı cinsi</div><div class="yapilar" role="group" aria-label="Yapı cinsi">${YAPI.map(y => chip('yapi', y, y === b.yapi)).join('')}</div>
     <div class="row line"><span class="label">Kat sayısı (zemin dahil)</span><span class="stepper">${stepper('kat', b.katlar.length - bodrum, 1, 20, 'Kat sayısını')}</span></div>
     <div class="row line"><span class="label">Bodrum</span><button type="button" class="chip" data-bodrum aria-pressed="${bodrum}">${bodrum ? 'Bodrum var' : 'Bodrum yok'}</button></div>
-    ${b.katlar.map((x, n) => `<div class="kat" data-kat="${n}"><div class="row"><b>${katAdi(x.no)}</b><span>Konut <span class="stepper">${stepper('konut', x.konut, 0, 20, katAdi(x.no) + ' konut sayısını')}</span></span></div>${x.kisiler.map((p, m) => `<button type="button" class="kisi" data-kisi="${m}">${esc(p.ad || 'İsim yok')}<span class="${tcGecerli(p.tc) ? '' : 'bad'}">${esc(p.tc ? p.tc : 'TC yok')}</span></button>`).join('')}<button type="button" class="btn secondary small" data-kisi="yeni">＋ Kişi ekle</button></div>`).join('')}
-    <details class="kutu-detay" id="yonDetay" ${yonAcik ? 'open' : ''}><summary>Harita noktası ve pusula yönü (isteğe bağlı)</summary>
-    <div class="label">Haritada bina noktası</div>
-    <button type="button" class="btn secondary wide" data-bina-harita="1">${b.haritaKonum?'Bina noktasını düzelt':'Haritada bina noktasını doğrula'}</button>
-    <p class="hint">${b.haritaKonum?b.haritaKonum.enlem.toFixed(6)+', '+b.haritaKonum.boylam.toFixed(6):'GPS etüt noktası bina konumu sayılmaz; bina üstünü seç.'}</p>
-    ${b.haritaKonum?'<button type="button" class="btn ghost small" data-bina-nokta-sil="1">Bina noktasını kaldır</button>':''}
-    <div class="label">Senin baktığın yön (seçim anı)</div>
-    <div class="row"><button type="button" class="btn secondary small" data-pusula-ac="1">Pusulayı aç</button><span id="binaPusulaCanli" class="hint">Pusula bekleniyor</span></div>
-    <p class="hint">Binanın önünde dur, telefonun üst kenarını binaya doğrult. Afetin yönünü seçtiğinde o anki pusula yönü saklanır.</p>
-    <p class="status">Kayıtlı bakış: ${b.bakisYon===null||b.bakisYon===undefined?'Belirtilmemiş':Math.round(b.bakisYon)%360+'° ('+esc(b.bakisKaynak||'Kayıtlı')+(Number.isFinite(b.bakisDogruluk)?', ±'+Math.round(b.bakisDogruluk)+'°':'')+')'} ${SAHA.azimut(b.olayYon,b.bakisYon,b.bakisKural)===null?'':' · Afet: '+Math.round(SAHA.azimut(b.olayYon,b.bakisYon,b.bakisKural))%360+'°'}</p>
-    <button type="button" class="btn secondary small" data-bakis-al="1">Şimdiki bakış yönümü kaydet</button>
-    <details><summary>Pusula yoksa baktığın yönü elle seç</summary><div class="chips" role="group" aria-label="Bakış yönü">${SAHA.YONLER.map((y,i)=>chip('bakis',y,b.bakisKaynak==='Elle'&&b.bakisYon===i*45)).join('')}</div></details>
-    </details>`;
-  $('yonDetay').ontoggle = ev => { yonAcik = ev.target.open; };
-  binaPusulaYazi();
+    ${b.katlar.map((x, n) => `<div class="kat" data-kat="${n}"><div class="row"><b>${katAdi(x.no)}</b><span>Konut <span class="stepper">${stepper('konut', x.konut, 0, 20, katAdi(x.no) + ' konut sayısını')}</span></span></div>${x.kisiler.map((p, m) => `<button type="button" class="kisi" data-kisi="${m}">${esc(p.ad || 'İsim yok')}<span class="${tcGecerli(p.tc) ? '' : 'bad'}">${esc(p.tc ? p.tc : 'TC yok')}</span></button>`).join('')}<button type="button" class="btn secondary small" data-kisi="yeni">＋ Kişi ekle</button></div>`).join('')}`;
+  cizUydu();
 }
 
-// --- Bina yönü: kullanıcının baktığı anlık pusula yönü; bina başına dondurulur ---
-let binaCanli=null,binaPusulaDinliyor=false,binaPusulaIzin=false,binaPusulaMesaj='',binaPusulaSeri=0,binaPusulaT=null;
-function binaPusulaYazi(){
-  const el=document.querySelector('#binaPusulaCanli');
-  if(el)el.textContent=binaCanli&&Date.now()-binaCanli.zaman<5000?'Canlı: '+Math.round(binaCanli.a)%360+'°'+(binaCanli.accuracy!==null?' (±'+Math.round(binaCanli.accuracy)+'°)':''):(binaPusulaMesaj||'Pusula bekleniyor');
+// --- Telefonun yeri ve baktığı yön: yalnız Binalar sekmesinde izlenir, yer seçilince binaya kaydedilir ---
+let canliYon = null, canliKonum = null, yonIzin = false, yonDinliyor = false, yonBekleyen = null, konumIzle = null, yonCizim = 0;
+const taze = (x, ms) => x && Date.now() - x.zaman < ms ? x : null;
+const simdiYon = () => taze(canliYon, 3000)?.a ?? null;
+function yonOlay(ev) {
+  if (!Number.isFinite(ev.webkitCompassHeading) && ev.absolute !== true && ev.type !== 'deviceorientationabsolute') return;
+  const a = AMB.pusulaAcisi(ev, AMB.ekranAcisi());
+  if (a === null) return;
+  canliYon = { a, zaman: Date.now(), dogruluk: ev.webkitCompassAccuracy >= 0 ? ev.webkitCompassAccuracy : null };
+  // İzin sorusu ilk dokunuşta çıktıysa yön, cevaptan hemen sonra o binaya işlenir.
+  if (yonBekleyen) {
+    const w = yonBekleyen; yonBekleyen = null;
+    if (e === w.etut && e.binalar.includes(w.bina) && Date.now() - w.zaman < 8000 && yonKaydet(w.bina)) { cizUydu(); taslakYaz(); return; }
+  }
+  if (!yonCizim) yonCizim = setTimeout(() => { yonCizim = 0; if (e && sekme === 'bina') cizUyduSvg(); }, 150);
 }
-function binaPusulaOlay(ev){
-  if(!binaPusulaDinliyor||!e||sekme!=='bina'||document.hidden)return;
-  if(!Number.isFinite(ev.webkitCompassHeading)&&ev.absolute!==true&&ev.type!=='deviceorientationabsolute')return;
-  const a=AMB.pusulaAcisi(ev,AMB.ekranAcisi());
-  const accuracy=Number.isFinite(ev.webkitCompassAccuracy)&&ev.webkitCompassAccuracy>=0?ev.webkitCompassAccuracy:null;
-  binaCanli=a===null?null:{a,zaman:Date.now(),accuracy};binaPusulaMesaj=a===null?'Pusula belirsiz; telefonu düz tut.':'';
-  clearTimeout(binaPusulaT);binaPusulaYazi();binaPusulaT=setTimeout(()=>{binaCanli=null;binaPusulaMesaj='Pusula verisi güncel değil.';binaPusulaYazi();},5000);
+function sahaIzle() {
+  if (!e || sekme !== 'bina' || document.hidden) return;
+  const O = window.DeviceOrientationEvent;
+  if (O && !yonDinliyor && (yonIzin || typeof O.requestPermission !== 'function')) {
+    yonDinliyor = true;
+    addEventListener('deviceorientation', yonOlay); addEventListener('deviceorientationabsolute', yonOlay);
+  }
+  if (konumIzle === null && isSecureContext && navigator.geolocation) konumIzle = navigator.geolocation.watchPosition(p => {
+    canliKonum = { enlem: p.coords.latitude, boylam: p.coords.longitude, dogruluk: p.coords.accuracy, zaman: Date.now() };
+    if (e && sekme === 'bina') cizUyduSvg();
+  }, () => {}, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
 }
-function binaPusulaDur(){
-  ++binaPusulaSeri;
-  if(binaPusulaDinliyor){window.removeEventListener('deviceorientation',binaPusulaOlay);window.removeEventListener('deviceorientationabsolute',binaPusulaOlay);}
-  binaPusulaDinliyor=false;binaCanli=null;clearTimeout(binaPusulaT);
+function sahaDur() {
+  removeEventListener('deviceorientation', yonOlay); removeEventListener('deviceorientationabsolute', yonOlay);
+  yonDinliyor = false; canliYon = canliKonum = yonBekleyen = null; clearTimeout(yonCizim); yonCizim = 0;
+  if (konumIzle !== null) navigator.geolocation.clearWatch(konumIzle);
+  konumIzle = null;
 }
-function binaPusulaDinle(){
-  if(binaPusulaDinliyor||!e||sekme!=='bina'||document.hidden||!window.DeviceOrientationEvent)return;
-  binaPusulaDinliyor=true;binaPusulaMesaj='Pusula bekleniyor…';
-  window.addEventListener('deviceorientation',binaPusulaOlay);window.addEventListener('deviceorientationabsolute',binaPusulaOlay);
-  binaPusulaYazi();
+// iPhone yön iznini yalnız bir dokunuş sırasında sorar; bu yüzden etüt açılırken istenir.
+function yonIzniIste() {
+  const O = window.DeviceOrientationEvent;
+  if (yonIzin || typeof O?.requestPermission !== 'function') return;
+  O.requestPermission().then(c => { if (c === 'granted') { yonIzin = true; sahaIzle(); } if (e) cizUyduDurum(); }).catch(x => console.warn('Yön izni alınamadı', x));
 }
-async function binaPusulaAc(){
-  const O=window.DeviceOrientationEvent,seri=binaPusulaSeri;
-  if(!O){binaPusulaMesaj='Pusula yok; bakış yönünü elle seç.';binaPusulaYazi();return;}
-  try{
-    if(typeof O.requestPermission==='function'&&!binaPusulaIzin){
-      if(await O.requestPermission(true)!=='granted'){if(seri===binaPusulaSeri){binaPusulaMesaj='İzin verilmedi; elle seç.';binaPusulaYazi();}return;}
-      binaPusulaIzin=true;
-    }
-    if(seri===binaPusulaSeri)binaPusulaDinle();
-  }catch{if(seri===binaPusulaSeri){binaPusulaMesaj='Pusula izni alınamadı; elle seç.';binaPusulaYazi();}}
+// Etüt yerinden uzakta (ör. ofiste) yapılan düzeltme, sahada alınan yer ve yönü değiştirmez.
+function yonKaydet(b) {
+  const p = taze(canliKonum, 20000), yon = taze(canliYon, 3000);
+  if (p && e.konum && SAHA.mesafe(p, e.konum) > 300) return false;
+  if (p && p.dogruluk <= 40) b.cekim = SAHA.nokta(p);
+  else if (!b.cekim && e.konum && !e.konum.elle) b.cekim = SAHA.nokta(e.konum);
+  if (!yon) return false;
+  b.bakisYon = yon.a; b.bakisKaynak = 'Pusula'; b.bakisZaman = new Date(yon.zaman).toISOString(); b.bakisDogruluk = yon.dogruluk; b.bakisKural = 2;
+  return true;
 }
-function binaPusulaOtomatik(){
-  const O=window.DeviceOrientationEvent;
-  if(O&&(binaPusulaIzin||typeof O.requestPermission!=='function'))binaPusulaDinle();
+document.addEventListener('visibilitychange', () => { if (document.hidden) sahaDur(); else sahaIzle(); });
+
+// --- Uydu görüntüsü: kendiliğinden iner, etütle saklanır, işaretler üzerine çizilir ---
+let uyduUrl = null, uyduBlob = null, uyduIs = null, uyduHata = '';
+function uyduAl(k) {
+  if (SAHA.kapsar(k.uydu, k) || (!k.konum && !k.binalar.some(b => b.cekim || b.haritaKonum))) return Promise.resolve();
+  if (uyduIs?.k === k) return uyduIs.p;
+  const p = (async () => {
+    try {
+      if (!navigator.onLine) throw Error('İnternet yok');
+      const g = await SAHA.indir(k, AMB.ayarOku());
+      k.uydu = g; uyduHata = '';
+      if (e === k) taslakYaz(true);
+    } catch (x) { console.warn('Uydu görüntüsü alınamadı', x); uyduHata = navigator.onLine ? 'Uydu görüntüsü şu an alınamadı; raporu oluştururken yeniden denenecek.' : 'İnternet yok; uydu görüntüsü bağlantı gelince alınacak.'; }
+    uyduIs = null;
+    if (e === k) cizUyduResim();
+  })();
+  uyduIs = { k, p };
+  return p;
 }
-function bakiKaydet(b){
-  if(!binaCanli||Date.now()-binaCanli.zaman>=5000)return false;
-  b.bakisYon=binaCanli.a;b.bakisKaynak='Pusula (yaklaşık)';b.bakisZaman=new Date(binaCanli.zaman).toISOString();b.bakisDogruluk=binaCanli.accuracy;b.bakisKural=2;return true;
+function cizUyduDurum() {
+  const b = e.binalar[seciliBina], var_ = !!e.uydu?.blob;
+  $('uyduDurum').textContent = !e.konum && !var_ ? 'Konum alınınca görüntü kendiliğinden gelir.' : uyduIs ? 'Uydu görüntüsü alınıyor…' : !var_ ? uyduHata :
+    !b.olayYon || b.olayYon === 'Olay yok' ? 'Mavi: sen ve baktığın yön.' :
+    SAHA.bakis(b.bakisYon) === null ? 'Yön alınamadı. Hareket ve yön iznini verip afetin yerine yeniden dokun.' : 'Mavi: durduğun yer ve baktığın yön. Kırmızı: afetin tarafı (yaklaşık).';
+  $('binaNoktaBtn').textContent = `${seciliBina + 1}. binanın yerini haritada düzelt`;
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden)binaPusulaDur();else if(e&&sekme==='bina')binaPusulaOtomatik();});
+function cizUyduSvg() {
+  if (!e?.uydu?.blob) return;
+  const q = taze(canliKonum, 20000), yakin = q && (!e.konum || SAHA.mesafe(q, e.konum) < 300);
+  // Seçili binanın yeri kaydedilmediyse telefonun anlık yeri ve yönü gösterilir.
+  const canli = yakin && !e.binalar[seciliBina]?.cekim ? { q, yon: simdiYon() } : null;
+  $('uyduSvg').innerHTML = SAHA.svg(e, e.uydu, canli);
+}
+function cizUyduResim() {
+  const g = e?.uydu?.blob || null;
+  if (g !== uyduBlob) {
+    if (uyduUrl) URL.revokeObjectURL(uyduUrl);
+    uyduBlob = g; uyduUrl = g ? URL.createObjectURL(g) : null;
+    if (g) $('uyduImg').src = uyduUrl; else $('uyduImg').removeAttribute('src');
+  }
+  $('uyduKutu').hidden = !g;
+  if (!e) return;
+  cizUyduSvg(); cizUyduDurum();
+}
+function cizUydu() { if (sekme === 'bina') uyduAl(e); cizUyduResim(); }
+addEventListener('online', () => { if (e && sekme === 'bina') cizUydu(); });
 
 // --- Sekmeler ---
 const SEKME = [['olay', 'Olay'], ['yer', 'Yer'], ['bina', 'Binalar'], ['not', 'Not ve foto']];
@@ -276,8 +321,11 @@ function cizSekme() {
 }
 function sekmeAc(s) {
   if (s === 'bina' && !e.afet) { toast('Önce afet türünü seç, binalar sonra açılır.'); s = 'olay'; }
-  if(sekme==='not'&&s!=='not'&&mic){micDur();micKaydet(true);}
-  if(s!=='bina')binaPusulaDur();sekme = s; cizSekme();if(s==='bina')binaPusulaOtomatik();scrollTo(0, 0);
+  if (s !== 'bina') sahaDur();
+  const once = sekme; sekme = s; cizSekme();
+  if (s === 'yer' && once !== 'yer' && e.haritaGorsel?.mavi) cizAlan();
+  if (s === 'bina') { sahaIzle(); cizUydu(); }
+  scrollTo(0, 0);
 }
 
 // --- Kattaki kişiler ---
@@ -298,13 +346,12 @@ function cizFoto() {
   $('photoGrid').innerHTML = e.fotolar.map((f, i) => { const u = URL.createObjectURL(f.blob); urls.push(u); return `<div class="photo"><img src="${u}" alt="Saha fotoğrafı ${i + 1}"><button type="button" data-fsil="${i}" aria-label="Fotoğraf ${i + 1} sil">✕</button></div>`; }).join('');
 }
 function formAc(k, eski) {
-  gpsDur(); micDur(); binaPusulaDur();
+  gpsDur(); sahaDur(); sekme = 'olay'; uyduHata = '';
   e = yukselt(k); kayitli = eski; ilkHal = null; delete e._taslak; delete e._kayitli;
   $('gpsStatus').textContent = '';
   $('dilekceTarihi').value = e.dilekceTarihi; $('etutTarihi').value = e.etutTarihi; $('dilekceTarihi').max = $('etutTarihi').max = gun();
   $('notInput').value = e.not || '';
-  $('tcRapor').checked=false; cizAlan(); cizDilekce(); elleKapat(); yonAcik = false;
-  micDugme(false);
+  $('tcRapor').checked=false; cizAlan(); cizDilekce(); elleKapat();
   $('formTitle').textContent = eski ? 'Etüdü düzenle' : 'Yeni etüt';
   $('deleteBtn').hidden = false;
   seciliBina = 0;
@@ -314,7 +361,7 @@ function formAc(k, eski) {
   if (!e.konum) gpsAl();
 }
 async function anaEkran() {
-  gpsDur(); micDur(); binaPusulaDur(); if(haritaUrl)URL.revokeObjectURL(haritaUrl);haritaUrl=null; e = null;
+  gpsDur(); sahaDur(); if(haritaUrl)URL.revokeObjectURL(haritaUrl);haritaUrl=null; e = null; cizUyduResim();
   $('formView').hidden = true; $('homeView').hidden = false;
   scrollTo(0, 0);
   await liste();
@@ -355,22 +402,29 @@ let haritaUrl=null;
 $('googleAc').onclick=()=>{if(e?.konum)window.open(SAHA.googleUrl(e.konum),'_blank','noopener,noreferrer');};
 
 let haritaNo=0;
+// Elle çizim yoksa, mavi nokta ve kaydedilen yönden kendiliğinden çizilir.
+function haritaCizim(k){
+  const g=k.haritaGorsel;if(!g)return [];
+  if(g.cizim?.length||g.elle)return g.cizim;
+  const b=SAHA.binalar(k).find(x=>x.a!==null);
+  return g.mavi&&b?CIZIM.otoAlan(g.mavi,b.a):[];
+}
 async function cizAlan(){
   const no=++haritaNo,kap=$('haritaOnizleme');
   if(haritaUrl)URL.revokeObjectURL(haritaUrl);haritaUrl=null;kap.replaceChildren();
   const g=e?.haritaGorsel;$('haritaIpucu').hidden=!!g;
   if(!g?.blob)return;
-  let blob=g.blob;
-  if(g.cizim?.length)try{blob=await CIZIM.birlestir(g.blob,g.cizim);}catch(x){console.warn('Çizim gösterilemedi',x);}
+  let blob=g.blob;const cizim=haritaCizim(e);
+  if(cizim.length)try{blob=await CIZIM.birlestir(g.blob,cizim);}catch(x){console.warn('Çizim gösterilemedi',x);}
   if(no!==haritaNo)return;
   haritaUrl=URL.createObjectURL(blob);
-  kap.innerHTML=`<img class="harita-resim" src="${haritaUrl}" alt="Olay yeri görüntüsü"><div class="photo-buttons"><button type="button" class="btn primary" id="cizBtn">${g.cizim?.length?'Çizimi düzelt':'Olayı çiz'}</button><button type="button" class="btn secondary" id="haritaSil">Görüntüyü kaldır</button></div>`;
+  kap.innerHTML=`<img class="harita-resim" src="${haritaUrl}" alt="Olay yeri görüntüsü"><div class="photo-buttons"><button type="button" class="btn primary" id="cizBtn">${cizim.length?'Çizimi düzelt':'Olayı çiz'}</button><button type="button" class="btn secondary" id="haritaSil">Görüntüyü kaldır</button></div>`;
   $('cizBtn').onclick=olayiCiz;
   $('haritaSil').onclick=()=>onay('Görüntü ve üzerindeki çizim silinsin mi?','Sil',()=>{e.haritaGorsel=null;cizAlan();taslakYaz(true);});
 }
 function olayiCiz(){
   const k=e,g=k?.haritaGorsel;if(!g)return;
-  CIZIM.ac(g.blob,g.cizim,c=>{if(e!==k||k.haritaGorsel!==g)return;g.cizim=c;cizAlan();taslakYaz(true);}).catch(x=>{console.error(x);toast('Görüntü açılamadı.');});
+  CIZIM.ac(g.blob,haritaCizim(k),c=>{if(e!==k||k.haritaGorsel!==g)return;g.cizim=c;g.elle=true;cizAlan();taslakYaz(true);}).catch(x=>{console.error(x);toast('Görüntü açılamadı.');});
 }
 function indir(blob,ad){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=ad;a.click();setTimeout(()=>URL.revokeObjectURL(u),60000);}
 function raporAd(k,uzanti){return 'Etut_'+(k.ilce||'Rize').replace(/[^a-zA-Z0-9ğüşıöçĞÜŞİÖÇ_-]/g,'_')+'_'+(k.etutTarihi||gun())+'_'+k.id.slice(0,8)+'.'+uzanti;}
@@ -379,21 +433,20 @@ $('haritaInput').onchange=async ev=>{
   if(!['image/jpeg','image/png'].includes(f.type))return toast('JPG veya PNG görüntüsü seçin.');
   if(f.size>20*1024*1024)return toast('20 MB altı görüntü seçin.');
   // Atıf ve görüntü bilgisi kırpılmadan orijinal dosya korunur.
-  k.haritaGorsel={blob:new Blob([await f.arrayBuffer()],{type:f.type}),kaynak:'Google Maps ekran görüntüsü',tarih:gunYaz(gun()),cizim:[]};
+  k.haritaGorsel={blob:new Blob([await f.arrayBuffer()],{type:f.type}),kaynak:'Google Maps ekran görüntüsü',tarih:gunYaz(gun()),cizim:[],mavi:await CIZIM.maviNokta(f).catch(()=>null)};
   if(e!==k)return;
-  cizAlan();taslakYaz(true);olayiCiz();
+  cizAlan();taslakYaz(true);if(!k.haritaGorsel.mavi)olayiCiz();else toast('Mavi nokta bulundu; afet yönü kendiliğinden çizilir.');
 };
 $('wordBtn').onclick=async ()=>{
   if(!e)return;const k=e,b=$('wordBtn');b.disabled=true;
   try{ await fotoKuyruk.catch(()=>{});await taslagiSakla();const roles=Object.fromEntries(window.EKIP.flatMap(g=>g.kisiler.map(n=>[n,g.meslek])));
-    // Çizimli görüntü varken yalnız tek nokta gösteren boş krokiler rapora eklenmez.
-    const krokiGerek=!k.haritaGorsel||RAPOR.polygonGecerli(k.alanSiniri), binaKrokiGerek=!k.haritaGorsel||k.binalar.some(b=>b.haritaKonum);
-    let sketch=null;if(krokiGerek)try{sketch=await RAPOR.kroki(k);}catch(x){console.warn('Kroki çizilemedi',x);}
-    let uydu=null,uyduHata='';
-    try{uydu=await SAHA.raporGorsel(k,AMB.ayarOku());}catch(x){uyduHata=x.message;console.warn(x);}
-    let sahaKroki=null;if(!uydu&&binaKrokiGerek)try{sahaKroki=await SAHA.kroki(k);}catch(x){console.warn('Bina krokisi oluşturulamadı',x);}
-    let harita=null;if(k.haritaGorsel?.cizim?.length)harita=await CIZIM.birlestir(k.haritaGorsel.blob,k.haritaGorsel.cizim);
-    const blob=await RAPOR.word(k,{harita,roles,tc:$('tcRapor').checked,sketch,uydu,uyduHata,sahaKroki});indir(blob,raporAd(k,'docx'));toast(uyduHata?'Word hazır; otomatik ortofoto alınamadı.':'Word raporu hazır.');
+    let sketch=null;if(RAPOR.polygonGecerli(k.alanSiniri))try{sketch=await RAPOR.kroki(k);}catch(x){console.warn('Kroki çizilemedi',x);}
+    // Google görüntüsü eklendiyse rapora o, eklenmediyse uydu görüntüsü girer.
+    let uydu=null,harita=null;const cizim=haritaCizim(k);
+    if(cizim.length)harita=await CIZIM.birlestir(k.haritaGorsel.blob,cizim);
+    if(!k.haritaGorsel){await uyduAl(k);if(SAHA.kapsar(k.uydu,k))uydu={...k.uydu,blob:await SAHA.raporGorsel(k,k.uydu)};}
+    const eksikGorsel=!uydu&&!k.haritaGorsel;
+    const blob=await RAPOR.word(k,{harita,roles,tc:$('tcRapor').checked,sketch,uydu});indir(blob,raporAd(k,'docx'));toast(eksikGorsel?'Rapor hazır ama uydu görüntüsü yok. '+(k.konum?'İnternet varken yeniden oluştur.':'Önce konum al.'):'Word raporu hazır.');
   }catch(x){console.error(x);toast('Rapor oluşturulamadı.');}finally{b.disabled=false;}
 };
 
@@ -516,131 +569,6 @@ async function fotoEkle(input) {
   if (e === k) { cizFoto(); taslakYaz(true); }
 }
 
-// --- Konuşarak not: her oturum önceki metnin SONUNDAN devam eder ---
-const Tanima = window.SpeechRecognition || window.webkitSpeechRecognition;
-const KLAVYE = 'Alternatif: not alanındaki iPhone klavyesinin mikrofon tuşunu kullan.';
-let mic = null;
-function micDugme(dinliyor, mesaj='') {
-  $('micBtn').setAttribute('aria-pressed',String(dinliyor));
-  $('micYazi').textContent=dinliyor?'Durdur':$('notInput').value?'Devam et':'Konuşarak yaz';
-  $('micStatus').textContent=mesaj;
-}
-function notEkle(once,son){
-  const a=String(once??''),b=String(son??'').trim();
-  return !b?a:a+(a&&!/\s$/.test(a)?' ':'')+b;
-}
-function motorAyir(oturum){
-  clearTimeout(oturum.timer);clearTimeout(oturum.stopTimer);
-  const r=oturum.engine;oturum.engine=null;
-  if(r){r.onresult=r.onend=r.onstart=r.onerror=null;try{r.abort();}catch{}}
-}
-// Formdan ayrılma, elle yazma ve izin hatasında geç kalan callback'leri iptal et.
-// Görünür son metin oturumun etüt nesnesinde zaten kaydedilmiştir.
-function micDur(mesaj=''){
-  const eski=mic;mic=null;if(eski)motorAyir(eski);
-  micDugme(false,mesaj);
-}
-function micKaydet(hemen=false){
-  if(!e)return;
-  // Çok uzun metnin her kısmi hecesinde tam IndexedDB kopyası sıraya yığılmasın.
-  // Her 400ms'de ilerleme, her kesin sonuçta ve duruşta anında kaydet.
-  taslakYaz(hemen);
-}
-function micDinle(o){
-  if(mic!==o||e!==o.etut||!o.istiyor)return;
-  clearTimeout(o.timer);o.stopping=false;
-  let r;
-  try{r=new Tanima();}catch(x){micDur('Mikrofon açılamadı. '+KLAVYE);return;}
-  o.engine=r;
-  const taban=String(e.not??'');let duydu=false;
-  const aktif=()=>mic===o&&o.engine===r&&e===o.etut;
-  const bitir=()=>{
-    if(!aktif())return;
-    clearTimeout(o.stopTimer);o.engine=null;
-    r.onresult=r.onend=r.onstart=r.onerror=null;
-    micKaydet(true);
-    if(!o.istiyor){mic=null;micDugme(false,'Not saklandı. Devam et ile yeniden konuşabilirsin.');return;}
-    o.stopping=false;
-    o.bos=duydu?0:o.bos+1;
-    micDugme(true,'Dinleme yeniden açılıyor…');
-    // Sessizlik nedeniyle tarayıcı kendiliğinden kapatsa bile kullanıcı durdurana kadar
-    // yeniden dene; her boş oturumda artan kısa bekleme, re-start fırtınasını önler.
-    o.timer=setTimeout(()=>micDinle(o),duydu?180:Math.min(1800,300+o.bos*200));
-  };
-  r.lang='tr-TR';r.interimResults=true;r.continuous=true;
-  r.onstart=()=>{if(aktif()){o.tekrar=0;micDugme(o.istiyor,o.stopping?'Son sözler alınıyor…':'Dinliyorum, konuşabilirsin.');}};
-  r.onresult=ev=>{
-    if(!aktif())return;
-    // Web Speech sonuçları bir oturumun tüm kesin + geçici sonuç listesidir.
-    // Kısmi sözcük düzeltilince önceki sürüm yinelenmez; eski oturumlar tabanda kalır.
-    const son=Array.from(ev.results??[]).map(x=>String(x?.[0]?.transcript??'').trim()).filter(Boolean).join(' ');
-    if(!son)return; // servis boş ara sonuç döndürürse görünen son metni koru
-    duydu=true;o.bos=0;
-    o.etut.not=notEkle(taban,son);
-    $('notInput').value=o.etut.not;
-    $('notInput').scrollTop=$('notInput').scrollHeight;
-    const kesin=Array.from(ev.results??[]).slice(ev.resultIndex??0).some(x=>x.isFinal);
-    micKaydet(kesin);
-  };
-  r.onend=bitir;
-  r.onerror=ev=>{
-    if(!aktif())return;
-    if(ev.error==='no-speech')return; // normal onend otomatik yeniden açar
-    if(o.stopping&&ev.error==='aborted'){bitir();return;}
-    if(ev.error==='aborted'&&o.tekrar<3){o.tekrar++;bitir();return;}
-    const mesaj=ev.error==='not-allowed'||ev.error==='service-not-allowed'?
-      'Mikrofon iznini veya tarayıcının konuşma hizmetini kontrol et. '+KLAVYE:
-      ev.error==='network'?'Konuşma hizmetinde bağlantı sorunu. Not korundu; Devam et ile yeniden dene. '+KLAVYE:
-      'Konuşma hizmeti kesildi. Not korundu; Devam et ile yeniden dene. '+KLAVYE;
-    micKaydet(true);micDur(mesaj);
-  };
-  try{r.start();}catch(x){
-    if(!aktif())return;
-    o.engine=null;r.onresult=r.onend=r.onstart=r.onerror=null;
-    // İlk start kullanıcı dokunuşuyla eşzamanlı; eski motor kapanmadıysa kısa tekrar.
-    if(x.name==='InvalidStateError'&&o.tekrar<3){o.tekrar++;o.timer=setTimeout(()=>micDinle(o),250*o.tekrar);}
-    else {micKaydet(true);micDur('Mikrofon açılamadı. Tekrar dokun. '+KLAVYE);}
-  }
-}
-function micBasla(){
-  if(!e)return;
-  if(!Tanima){micDugme(false,'Bu tarayıcıda uygulama mikrofonu desteklenmiyor. '+KLAVYE);klavyeSon();return;}
-  if(mic?.stopping){
-    // stop() sonucu henüz geliyor. Son sözler kaybolmadan motor kapanınca başla.
-    mic.istiyor=true;micDugme(true,'Son sözler tamamlanıyor, sonra dinlenecek…');return;
-  }
-  e.not=$('notInput').value;
-  const o={etut:e,engine:null,timer:0,stopTimer:0,bos:0,tekrar:0,istiyor:true,stopping:false};
-  mic=o;micDugme(true,'Mikrofon açılıyor…');micDinle(o);
-}
-function micDurdur(){
-  const o=mic;if(!o)return;
-  o.istiyor=false;clearTimeout(o.timer);
-  micKaydet(true);
-  if(o.stopping){micDugme(false,'Son sözler tamamlanıyor…');return;}
-  const r=o.engine;
-  if(!r){micDur('Not saklandı. Devam et ile yeniden konuşabilirsin.');return;}
-  o.stopping=true;micDugme(false,'Son sözler tamamlanıyor…');
-  // stop() son konuşmayı yazıya çevirmeye çalışır; abort() sonucu atar.
-  // Sonucun hiç gelmediği tarayıcılarda mevcut metni sakla ve düğmeyi kilitleme.
-  o.stopTimer=setTimeout(()=>{
-    if(mic!==o||o.engine!==r)return;
-    const devam=o.istiyor;motorAyir(o);o.stopping=false;
-    micKaydet(true);
-    if(devam){micDugme(true,'Mikrofon açılıyor…');micDinle(o);}
-    else{mic=null;micDugme(false,'Not saklandı. Devam et ile yeniden konuşabilirsin.');}
-  },2000);
-  try{r.stop();}catch{
-    const devam=o.istiyor;motorAyir(o);o.stopping=false;
-    if(devam)micDinle(o);else{mic=null;micDugme(false,'Not saklandı. Devam et ile yeniden konuşabilirsin.');}
-  }
-}
-function klavyeSon(){
-  micDur('Klavye açıldığında mikrofon simgesine dokun; imleç notun sonunda.');
-  const t=$('notInput');t.focus();t.setSelectionRange(t.value.length,t.value.length);
-  t.scrollTop=t.scrollHeight;
-}
-
 // --- İlçe ve köy seçimi (aynı liste penceresi) ---
 let listeTuru = 'koy';
 function ilceListe() {
@@ -670,7 +598,7 @@ const b64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload 
 async function yedekle() {
   const [tum,tas] = await Promise.all([hepsi(),taslaklar()]);
   if (!tum.length && !tas.length) return toast('Yedeklenecek kayıt yok.');
-  const encode=async k=>({...k,haritaGorsel:k.haritaGorsel?.blob?{kaynak:k.haritaGorsel.kaynak,tarih:k.haritaGorsel.tarih,cizim:k.haritaGorsel.cizim||[],veri:await b64(k.haritaGorsel.blob)}:null,dilekce:k.dilekce?.blob?{...k.dilekce,blob:undefined,veri:await b64(k.dilekce.blob),onizleme:k.dilekce.onizleme?await b64(k.dilekce.onizleme):null}:null,fotolar:await Promise.all(k.fotolar.map(async f=>({zaman:f.zaman,veri:await b64(f.blob)})))});
+  const encode=async k=>({...k,uydu:k.uydu?.blob?{...k.uydu,blob:undefined,veri:await b64(k.uydu.blob)}:null,haritaGorsel:k.haritaGorsel?.blob?{kaynak:k.haritaGorsel.kaynak,tarih:k.haritaGorsel.tarih,cizim:k.haritaGorsel.cizim||[],mavi:k.haritaGorsel.mavi||null,elle:!!k.haritaGorsel.elle,veri:await b64(k.haritaGorsel.blob)}:null,dilekce:k.dilekce?.blob?{...k.dilekce,blob:undefined,veri:await b64(k.dilekce.blob),onizleme:k.dilekce.onizleme?await b64(k.dilekce.onizleme):null}:null,fotolar:await Promise.all(k.fotolar.map(async f=>({zaman:f.zaman,veri:await b64(f.blob)})))});
   const etutler=await Promise.all(tum.map(encode));
   const taslak=await Promise.all(tas.map(async t=>({id:t.id,kayitli:t.kayitli,etut:await encode(t.etut)})));
   const a = document.createElement('a'), g = new Date(), iki = n => String(n).padStart(2, '0');
@@ -689,7 +617,8 @@ function yedektenCoz(k) {
   b.guncelleme = yazi(k.guncelleme) || b.olusturma;
   for (const a of ['ilce', 'koy', 'not']) b[a] = yazi(k[a]);
   if(RAPOR.polygonGecerli(k.alanSiniri)) b.alanSiniri=k.alanSiniri.map(q=>[...q]);
-  if(k.haritaGorsel?.veri){const [bas,veri]=k.haritaGorsel.veri.split(',');if(!/^data:image\/(jpeg|png);base64$/.test(bas))throw Error('Harita görüntüsü türü');b.haritaGorsel={kaynak:yazi(k.haritaGorsel.kaynak),tarih:yazi(k.haritaGorsel.tarih),cizim:CIZIM.gecerli(k.haritaGorsel.cizim),blob:new Blob([Uint8Array.from(atob(veri),c=>c.charCodeAt(0))],{type:bas.includes('png')?'image/png':'image/jpeg'})};}
+  if(k.haritaGorsel?.veri){const [bas,veri]=k.haritaGorsel.veri.split(',');if(!/^data:image\/(jpeg|png);base64$/.test(bas))throw Error('Harita görüntüsü türü');b.haritaGorsel={kaynak:yazi(k.haritaGorsel.kaynak),tarih:yazi(k.haritaGorsel.tarih),cizim:CIZIM.gecerli(k.haritaGorsel.cizim),elle:!!k.haritaGorsel.elle,mavi:['x','y','oran'].every(a=>sayi(k.haritaGorsel.mavi?.[a])&&k.haritaGorsel.mavi[a]>0)?{x:k.haritaGorsel.mavi.x,y:k.haritaGorsel.mavi.y,oran:k.haritaGorsel.mavi.oran}:null,blob:new Blob([Uint8Array.from(atob(veri),c=>c.charCodeAt(0))],{type:bas.includes('png')?'image/png':'image/jpeg'})};}
+  if (SAHA.gecerli(k.uydu) && /^data:image\/jpeg;base64,/.test(k.uydu.veri)) b.uydu = { x: k.uydu.x, y: k.uydu.y, z: k.uydu.z, kaynak: yazi(k.uydu.kaynak), zaman: yazi(k.uydu.zaman), blob: new Blob([Uint8Array.from(atob(k.uydu.veri.split(',')[1]), c => c.charCodeAt(0))], { type: 'image/jpeg' }) };
   const tarihMi = t => /^\d{4}-\d\d-\d\d$/.test(t);
   for (const a of ['dilekceTarihi', 'etutTarihi']) b[a] = tarihMi(k[a]) ? k[a] : '';
   if (tarihMi(k.afetTarihi)) b.afetTarihi = k.afetTarihi;
@@ -713,7 +642,7 @@ function yedektenCoz(k) {
   b.binalar = k.binalar.map(x => ({ 
     yapi: YAPI.includes(x.yapi) ? x.yapi : '',
     olayYon: [...YON,'Olay yok'].includes(x.olayYon) ? x.olayYon : '',
-    haritaKonum:SAHA.nokta(x.haritaKonum),bakisYon:SAHA.bakis(x.bakisYon),bakisKaynak:yazi(x.bakisKaynak),bakisZaman:yazi(x.bakisZaman),bakisDogruluk:sayi(x.bakisDogruluk)?x.bakisDogruluk:null,bakisKural:x.bakisKural===2?2:null,
+    haritaKonum:SAHA.nokta(x.haritaKonum),bakisYon:SAHA.bakis(x.bakisYon),bakisKaynak:yazi(x.bakisKaynak),bakisZaman:yazi(x.bakisZaman),bakisDogruluk:sayi(x.bakisDogruluk)?x.bakisDogruluk:null,bakisKural:x.bakisKural===2?2:null,cekim:SAHA.nokta(x.cekim),
     katlar: x.katlar.map(y => ({ no: Math.trunc(+y.no) || 0, konut: Math.max(0, Math.trunc(+y.konut) || 0), kisiler: y.kisiler.map(p => ({ ad: yazi(p.ad), tc: yazi(p.tc) })) }))
   }));
   if (b.binalar.some(x => !x.katlar.length)) throw new Error('katsız bina');
@@ -749,7 +678,7 @@ async function yedektenAl(dosya) {
 
 async function kaydet() {
   const k = e;
-  gpsDur(); micDur(); clearTimeout(taslakT); taslakT = 0;
+  gpsDur(); clearTimeout(taslakT); taslakT = 0;
   await fotoKuyruk.catch(()=>{});
   k.guncelleme = new Date().toISOString();
   $('saveBtn').disabled = true;
@@ -773,6 +702,7 @@ document.addEventListener('click', ev => {
   const d = b.dataset;
   if ('close' in d) return b.closest('dialog').close();
   if(d.filtre){$('ilceFiltre').value=d.filtre;hafiza.yaz('ilce-filtre',d.filtre);return liste();}
+  if(d.id) yonIzniIste();
   if(d.id) return etutleriBirlesik().then(t=>{const k=t.find(x=>x.id===d.id);if(k)formAc(k,k._kayitli);});
   if (!e) return;
   if (d.ilce) { if (e.ilce !== d.ilce) { e.ilce = d.ilce; e.koy = ''; hafiza.yaz('ilce', d.ilce); } cizYer(); taslakYaz(); return secimAc('koy'); }
@@ -798,17 +728,6 @@ document.addEventListener('click', ev => {
     if (n) return onay(`${ne} ve içindeki ${n} kişi silinsin mi?`, 'Sil', () => { f(); bitir(); });
     f(); bitir();
   };
-  if (d.binaHarita) {
-    const k=e, q=bina.haritaKonum||e.konum;
-    return AMB.ac({nokta:SAHA.valid(q)?[q.boylam,q.enlem]:null,saha:()=>e,baslik:(seciliBina+1)+'. bina — evin üstünü seç',sec:(lon,lat)=>{
-      if(e!==k||!k.binalar.includes(bina))return;
-      bina.haritaKonum={enlem:lat,boylam:lon};cizBinalar();taslakYaz();
-    }});
-  }
-  if(d.binaNoktaSil){bina.haritaKonum=null;return bitir();}
-  if(d.pusulaAc)return binaPusulaAc();
-  if(d.bakisAl){if(!bakiKaydet(bina))return toast('Güncel pusula yönü yok; pusulayı aç veya elle seç.');return bitir();}
-  if(d.bakis){const i=SAHA.YONLER.indexOf(d.bakis);if(i<0)return;bina.bakisYon=i*45;bina.bakisKaynak='Elle';bina.bakisKural=2;bina.bakisZaman=new Date().toISOString();bina.bakisDogruluk=null;return bitir();}
   if (d.kisi) return kisiAc(kat, d.kisi === 'yeni' ? kat.kisiler.length : +d.kisi);
   if (d.kutu !== undefined) { seciliBina = +d.kutu; cizBinalar(); return odak(b); }
   if (d.step === 'bina') {
@@ -824,8 +743,8 @@ document.addEventListener('click', ev => {
   else if (d.yapi) bina.yapi = bina.yapi === d.yapi ? '' : d.yapi;
   else if (d.yon) {
     bina.olayYon = bina.olayYon === d.yon ? '' : d.yon;
-    if(!bina.olayYon||bina.olayYon==='Olay yok'){bina.bakisYon=null;bina.bakisKaynak='';bina.bakisZaman='';bina.bakisDogruluk=null;}
-    else if(!bakiKaydet(bina)&&bina.bakisKaynak!=='Elle'){bina.bakisYon=null;bina.bakisKaynak='';bina.bakisZaman='';bina.bakisDogruluk=null;}
+    if (!bina.olayYon || bina.olayYon === 'Olay yok') yonBekleyen = null;
+    else if (!yonKaydet(bina)) { yonBekleyen = { etut: e, bina, zaman: Date.now() }; yonIzniIste(); }
   }
   else return;
   bitir();
@@ -836,15 +755,16 @@ function odak(b) {
   document.querySelector((kat ? `.kat[data-kat="${kat}"] ` : '#formView ') + izi)?.focus({ preventScroll: true });
 }
 $('newBtn').onclick = () => {
+  yonIzniIste();
   const k = yeniEtut(); formAc(k, false); ilkHal = imza(k);
 };
 $('backBtn').onclick = async () => {
-  gpsDur(); micDur();
+  gpsDur();
   try { await fotoKuyruk.catch(()=>{}); const bos = bosEtut() && e.id; await taslagiSakla(); if (bos) await taslakSil(bos); await anaEkran(); } catch(x) { console.error(x); toast('Taslak saklanamadı; tekrar deneyin.'); }
 };
 $('saveBtn').onclick = kaydet;
 $('deleteBtn').onclick = () => onay('Yalnızca bu etüt ve fotoğrafları silinsin mi? Geri alınamaz.', 'Sil', async () => {
-  gpsDur();micDur();clearTimeout(taslakT);taslakT=0;const id=e.id; await fotoKuyruk.catch(()=>{}); await taslakKuyruk.catch(()=>{});
+  gpsDur();clearTimeout(taslakT);taslakT=0;const id=e.id; await fotoKuyruk.catch(()=>{}); await taslakKuyruk.catch(()=>{});
   await new Promise((ok,no)=>{const t=db.transaction(['etutler','taslak'],'readwrite');t.objectStore('etutler').delete(id);t.objectStore('taslak').delete(id);t.oncomplete=ok;t.onerror=t.onabort=()=>no(t.error);});
   await anaEkran();toast('Etüt silindi.');
 });
@@ -852,11 +772,9 @@ $('confirmOk').onclick = () => { $('confirmDialog').close(); onayla?.(); };
 $('gpsBtn').onclick = gpsAl;
 $('ilceBtn').onclick = () => secimAc('ilce');
 $('koyBtn').onclick = () => secimAc('koy');
-$('micBtn').onclick = () => { if (mic?.istiyor) micDurdur(); else micBasla(); };
-$('klavyeMic').onclick=klavyeSon;
-// Elle yazmaya başlanınca dinleme kapanır ki yazılanın üzerine yazılmasın.
-$('notInput').oninput = ev => { if (mic) micDur(); e.not = ev.target.value; micDugme(false); taslakYaz(); };
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&mic){micDur('Dinleme duraklatıldı. Devam et ile aç.');micKaydet(true);}});
+// Tarayıcının konuşma hizmeti iPhone'da ekranı kilitlediği için telefon klavyesinin mikrofonu kullanılır.
+$('micBtn').onclick = () => { const t = $('notInput'); t.focus(); t.setSelectionRange(t.value.length, t.value.length); t.scrollTop = t.scrollHeight; $('micStatus').textContent = 'Klavye açıldı. Mikrofon tuşuna dokunup konuş.'; };
+$('notInput').oninput = ev => { e.not = ev.target.value; taslakYaz(); };
 $('koySearch').oninput = koyListe;
 $('ileriBtn').onclick = () => {
   const n = SEKME.findIndex(s => s[0] === sekme);
@@ -885,6 +803,13 @@ const haritaSec = () => {
   AMB.ac({ nokta: n, saha:()=>e, sec: (lon, lat) => { gpsDur(); konumYaz(lat, lon, 0, true, 'harita'); } });
 };
 $('pickBtn').onclick = $('ambResult').onclick = haritaSec;
+$('binaNoktaBtn').onclick = () => {
+  const k = e, bina = e.binalar[seciliBina], q = SAHA.binalar(e)[seciliBina].q || e.konum;
+  AMB.ac({ nokta: SAHA.valid(q) ? [q.boylam, q.enlem] : null, saha: () => e, baslik: `${seciliBina + 1}. bina: evin üstünü ortala`, sec: (lon, lat) => {
+    if (e !== k || !k.binalar.includes(bina)) return;
+    bina.haritaKonum = { enlem: lat, boylam: lon }; cizBinalar(); taslakYaz();
+  } });
+};
 $('ambBtn').onclick = () => AMB.ac({});
 const ag = () => { $('netBadge').textContent = navigator.onLine ? 'Çevrimiçi' : 'Çevrimdışı'; };
 addEventListener('online', ag); addEventListener('offline', ag);

@@ -28,6 +28,39 @@ const CIZIM = (() => {
     return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(Error('Görüntü')), 'image/jpeg', .88));
   }
 
+  // Google Maps ekran görüntüsündeki mavi konum noktasını bulur. Sağ alttaki düğmenin noktası daha küçüktür.
+  async function maviNokta(blob) {
+    const im = await createImageBitmap(blob), w = 414, h = Math.round(im.height * w / im.width), c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, w, h); im.close();
+    const d = g.getImageData(0, 0, w, h).data, mavi = i => d[i * 4] < 70 && d[i * 4 + 1] > 50 && d[i * 4 + 1] < 125 && d[i * 4 + 2] > 220, gorulen = new Uint8Array(w * h);
+    let iyi = null;
+    for (let i = 0; i < w * h; i++) {
+      if (gorulen[i] || !mavi(i)) continue;
+      const yigin = [i]; gorulen[i] = 1;
+      let n = 0, x0 = w, x1 = 0, y0 = h, y1 = 0;
+      while (yigin.length) {
+        const j = yigin.pop(), x = j % w, y = (j - x) / w;
+        n++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+        for (const [q, v] of [[j - 1, x > 0], [j + 1, x < w - 1], [j - w, y > 0], [j + w, y < h - 1]]) if (v && !gorulen[q] && mavi(q)) { gorulen[q] = 1; yigin.push(q); }
+      }
+      const en = x1 - x0 + 1, boy = y1 - y0 + 1;
+      // Dolu ve yuvarlak olmalı: dairenin kutuya oranı yaklaşık 0,78.
+      if (en < 8 || en > 34 || Math.abs(en - boy) > 3 || n / (en * boy) < .68 || n / (en * boy) > .9) continue;
+      if (!iyi || n > iyi.n) iyi = { n, x: (x0 + x1 + 1) / 2 / w, y: (y0 + y1 + 1) / 2 / h };
+    }
+    return iyi && { x: iyi.x, y: iyi.y, oran: h / w };
+  }
+  // Mavi noktanın yanına, afetin olduğu yöne yaklaşık alan çizer. Harita kuzeye dönük kabul edilir.
+  function otoAlan(mavi, azimut) {
+    const a = azimut * Math.PI / 180, r = .13, n = [];
+    for (let i = 0; i < 28; i++) {
+      const t = i / 28 * 2 * Math.PI, u = .075 * Math.cos(t), v = r + .05 * Math.sin(t);
+      n.push([mavi.x + u * Math.cos(a) + v * Math.sin(a), mavi.y + (u * Math.sin(a) - v * Math.cos(a)) / mavi.oran].map(q => Math.min(1, Math.max(0, q))));
+    }
+    return [{ tur: 'alan', n }];
+  }
+
   let im = null, liste = [], tur = 'alan', canli = null, bitince = null;
   const tuval = $('cizimTuval');
   function boya() {
@@ -68,5 +101,5 @@ const CIZIM = (() => {
   $('cizimGeri').onclick = () => { liste.pop(); boya(); };
   $('cizimSil').onclick = () => { liste = []; boya(); };
   $('cizimBitti').onclick = () => { $('cizimDialog').close(); bitince?.(structuredClone(liste)); };
-  return { ac, birlestir, gecerli };
+  return { ac, birlestir, gecerli, maviNokta, otoAlan };
 })();

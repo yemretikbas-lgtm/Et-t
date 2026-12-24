@@ -13,7 +13,7 @@
 </head>
 <body>
 <header class="topbar">
-  <div><strong>Etüt Notları</strong><small>Rize AFAD saha kaydı, sürüm 0.6.0</small></div>
+  <div><strong>Etüt Notları</strong><small>Rize AFAD saha kaydı, sürüm 0.7.0</small></div>
   <div class="topbar-status">
     <span id="netBadge" class="badge">Hazırlanıyor</span>
     <button type="button" id="ekranAcikBtn" class="badge ekran-acik" aria-pressed="true" aria-label="Ekranı açık tut" aria-describedby="ekranAcikDurum">Ekran: hazırlanıyor</button>
@@ -104,15 +104,15 @@
       </form>
       <p id="ambKaynakStatus" class="hint"></p>
     </div>
-    <div class="card form-card">
-      <h3>Olayı görüntüde çiz</h3>
+    <details class="card form-card" id="googleKutu">
+      <summary>Google Maps görüntüsü ekle (isteğe bağlı)</summary>
       <div class="photo-buttons">
         <button type="button" class="btn secondary" id="googleAc">1. Google Maps'i aç ↗</button>
         <label class="btn secondary filebtn">2. Görüntüyü ekle<input type="file" id="haritaInput" accept="image/jpeg,image/png"></label>
       </div>
       <div id="haritaOnizleme"></div>
-      <p id="haritaIpucu" class="hint">Google Maps'te ekran görüntüsü al, buraya ekle ve olay alanını parmağınla çiz. Çizim Word raporuna girer.</p>
-    </div>
+      <p id="haritaIpucu" class="hint">Rapora uydu görüntüsü kendiliğinden girer. Google görüntüsü eklersen onun yerine geçer; mavi konum noktan görünüyorsa afet yönü üzerine kendiliğinden çizilir.</p>
+    </details>
     </div>
 
     <div id="bolum-bina" role="tabpanel" aria-labelledby="tab-bina">
@@ -122,15 +122,19 @@
       <div id="binaKutular" class="kutular" role="group" aria-label="Bina seç"></div>
       <div id="binaDetay"></div>
     </div>
+    <div class="card form-card">
+      <h3>Uydu görüntüsü</h3>
+      <div id="uyduKutu" class="uydu-kutu" hidden><img id="uyduImg" alt="Etüt yerinin uydu görüntüsü"><div id="uyduSvg" aria-hidden="true"></div></div>
+      <p id="uyduDurum" class="hint" role="status"></p>
+      <button type="button" class="btn secondary wide" id="binaNoktaBtn"></button>
+    </div>
     </div>
 
     <div id="bolum-not" role="tabpanel" aria-labelledby="tab-not">
     <div class="card form-card">
-      <div class="row"><h3><label for="notInput">Saha notları ve değerlendirme</label></h3><button type="button" class="btn secondary small mic" id="micBtn" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="micYazi">Konuşarak yaz</span></button></div>
+      <div class="row"><h3><label for="notInput">Saha notları ve değerlendirme</label></h3><button type="button" class="btn secondary small mic" id="micBtn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Konuşarak yaz</button></div>
       <textarea id="notInput" rows="8" placeholder="Saha gözlemleri, değerlendirme ve öneriler — yaz ya da konuş"></textarea>
-      <p id="micStatus" class="hint" role="status"></p>
-      <button type="button" class="btn ghost small" id="klavyeMic">Klavyenin mikrofonuyla yaz (alternatif)</button>
-      <p class="hint">Konuşma tarayıcının hizmetiyle yazıya çevrilir. Hassas kişisel bilgileri dikte etmeyin. Not uzunluğu uygulamada sınırlanmaz.</p>
+      <p id="micStatus" class="hint" role="status">Konuşarak yazmak için klavyedeki mikrofon tuşuna dokun.</p>
     </div>
 
     <div class="card form-card">

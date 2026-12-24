@@ -1,11 +1,20 @@
-ETÜT NOTLARI v0.6.0 - KURULUM / GÜNCELLEME
+ETÜT NOTLARI v0.7.0 - KURULUM / GÜNCELLEME
 
 1. MEVCUT TELEFONDA önce "Yedekle" ile yedeği güvenli konuma alın.
 2. Mevcut GitHub Pages deposunun ana dizinindeki dosyaları bu ZIP'ten çıkan dosyalarla güncelleyin. ZIP'in kendisini yüklemeyin. Başka bir depo/adres kullanırsanız tarayıcının yerel kayıtları otomatik taşınmaz; yedekten almanız gerekir.
 3. Aynı HTTPS adresinde açın; yeni çevrimdışı sürüm indirilir. IndexedDB adı korunmuştur; eski tek taslak kendi etüt kimliğine taşınır. İlk açılışta diğer açık sekmelerin kapatılması gerekebilir.
 4. Yeni etüt kendi taslağını oluşturur. Geri ile çıkınca ayrı saklanır; Kaydet yalnızca o etüdü kaydeder. İlçe seçicisi ve ilçe özetleriyle kayıtları/taslakları filtreleyin.
 
-YENİLİKLER (v0.6.0):
+YENİLİKLER (v0.7.0):
+- Uydu görüntüsü kendiliğinden iner, etütle birlikte saklanır ve Word raporuna girer. Boş krokiler kaldırıldı. Görüntü ilk kez alınırken internet gerekir.
+- Kaynak Esri World Imagery'dir. Esri koşulları, görüntünün raporda kullanılması için kurumun ArcGIS lisansı/aboneliği olmasını ister; kurumunuzda bulunduğunu harita ekibine doğrulatın. Lisans yoksa Altlık ayarı'ndan kurumun kendi WMS ortofotosunu tanımlayıp raporda kullanım iznini işaretleyin ya da Google Maps ekran görüntüsü ekleyin.
+- Binalar sekmesinde binanın önünde durup telefonun üst kenarını binaya doğrultun ve afetin yerine dokunun. Durduğunuz yer ve baktığınız yön kendiliğinden kaydedilip görüntüye çizilir. iPhone ilk açılışta hareket ve yön izni sorar; izin verin.
+- Etüt yerinden 300 m'den uzakta yapılan düzeltmeler sahada alınan yer ve yönü değiştirmez.
+- Bina noktası işaretlenmemişse bina, durduğunuz yerin 12 m ilerisinde varsayılır. Yanlışsa "binanın yerini haritada düzelt" düğmesini kullanın.
+- Google Maps ekran görüntüsünde mavi konum noktanız görünüyorsa afet yönü üzerine kendiliğinden çizilir. Harita kuzeye dönük olmalıdır.
+- Uygulama içi konuşma tanıma kaldırıldı; not kutusunda klavyenin mikrofonu kullanılır.
+
+ÖNCEKİ YENİLİKLER (v0.6.0):
 - Ada/parsel ve otomatik uydu bölümleri kaldırıldı. Eski kayıtlarda bulunan ada/parsel ve afet tarihi silinmez, varsa raporda görünür. Depodaki parsel.js artık kullanılmaz, silinebilir.
 - Olay sekmesinde afet tarihi yerine dilekçe tarihi vardır. Dilekçenin fotoğrafı veya PDF'i eklenince tarih ve mahalle/köy telefonda okunur, internete gönderilmez. Bulunan bilgiyi kontrol edin; el yazısı çoğu zaman okunamaz.
 - Okuma dosyaları (okuma-*.js ve tur.traineddata.gz, yaklaşık 8 MB) ilk açılıştan sonra arkada iner. Sahaya çıkmadan uygulamayı internet varken bir kez açın.
@@ -17,7 +26,7 @@ YENİLİKLER (v0.6.0):
 YEDEK / GİZLİLİK:
 - Kayıtlar ve taslaklar yalnızca bu cihazın tarayıcı depolamasındadır. Yedek hem tamamlanmış kayıtları hem ayrı taslakları içerir; dilekçe ve çizimler de yedeğe girer.
 - Yedekte kimlik bilgileri, konum ve fotoğraflar bulunabilir. GitHub'a, herkese açık yere veya yetkisiz servise yüklemeyin.
-- İlk açılıştan sonra internetsiz çalışır; harita altlığı ve konuşma tanıma internet gerektirebilir. AMB eşleştirmesi ve dilekçe okuma çevrimdışıdır.
+- İlk açılıştan sonra internetsiz çalışır; harita ve uydu görüntüsü internet gerektirir. AMB eşleştirmesi ve dilekçe okuma çevrimdışıdır.
 - Ekip listesi ekip.js dosyasındadır. Herkese açık depoda isimlerin de açık olacağını unutmayın.
 
 WORD RAPORU / KONUM:
@@ -32,15 +41,10 @@ EKRANI AÇIK TUT (v0.5.6):
 - iPhone Ana Ekran'a eklenen web uygulamalarında destek iOS 18.4 ile gelmiştir; gerçek cihazda doğrulayın. Destek yoksa saha çalışması sırasında Ayarlar > Ekran ve Parlaklık > Otomatik Kilit > Asla (seçenek varsa) kullanılabilir; iş bitince eski süreyi geri alın. Fiziksel kilit düğmesi çalışmaya devam eder.
 - Ekranı açık tutmak pil tüketimini artırır. Gizli video/ses oynatılmaz, ek izin/servis kullanılmaz.
  
-MİKROFON: Kesintisiz konuşma modu, ara/nihai sonuçların ayrı işlenmesi ve otomatik yeniden dinleme açık. Durdur düğmesi son sözleri tamamlatır; Devam et önceki metnin sonuna ekler. Uygulamada karakter veya konuşma süresi sınırı yoktur. Telefonun tarayıcı hizmeti izin, bağlantı, süre ve depolama sınırları uygulayabilir. Bu durumda Devam et veya "Klavyenin mikrofonuyla yaz" seçeneğini kullanın; imleç önceki notun sonuna taşınır. Konuşma tanıma tarayıcının hizmeti üzerinden yapılabilir; kişisel/hassas bilgileri dikte etmeyin. Telefon arka plana geçince dinleme durur, not korunur.
-
 UYDU ALTIĞI / PUSULA (v0.5.3):
 - Harita > Altlık ayarı: gerçek uydu/aero görüntüsü için kurum kullanımına yetkili MapTiler hesabının web API anahtarını ya da kurumun yetkili HTTPS WMS 1.1.1 EPSG:3857 ortofoto servisini ve katman adını gir. Anahtar bu cihazda tutulur; GitHub'a yüklenmez. MapTiler Hybrid, bölgeye göre değişen çözünürlük ve çekim tarihine sahip gerçek görüntüler sunar: https://docs.maptiler.com/schema-raster/satellite/ . Kullanım koşulları: https://www.maptiler.com/terms/cloud/ .
-- Ayar yapıldıktan sonra her açılışta uydu varsayılan olur. Yol düğmesiyle eski altlığa geçebilirsiniz. Görüntü sunucusu bağlantısı ve izinleri yoksa bu durum açıkça belirtilir. Yetkili anahtar olmadan uydu görüntüsü yüklenmez.
+- Haritada uydu görüntüsü ayar yapmadan açılır; MapTiler veya kurum WMS'i isteğe bağlıdır.
 - Harita açıkken mavi nokta gerçek canlı GPS konumunu gösterir; kayıtlı etüt noktasıyla karıştırılmaz. Konumuma git düğmesi ortalar. iPhone'da Yönü aç düğmesine dokunun ve hareket/yön iznini verin. Telefonun pusulası destekliyorsa mavi noktanın ucundaki ok cihazın baktığı yönü gösterir. Sensör yoksa veya yanlışsa ok gösterilmez; pusulayı düz tutun, manyetik metalden uzaklaşın. GPS veya pusula izni verilmezse elle seçim yine çalışır.
-- Pusula ve GPS yalnız harita açıkken takip edilir; yön bilgisi etüt kaydına yazılmaz. Uydu görüntüsü canlı kamera yayını değildir; çekim tarihi ve çözünürlük değişir. Rapor için yalnız yetkili kurum WMS dışa aktarımı kullanılabilir.
+- Pusula ve GPS yalnız harita veya Binalar sekmesi açıkken takip edilir. Uydu görüntüsü canlı kamera yayını değildir; çekim tarihi ve çözünürlük değişir.
 
-BİNA İŞARETLERİ:
-- Her bina için Binalar > Harita noktası ve pusula yönü > Haritada bina noktasını doğrula ve Pusulayı aç düğmesiyle izin ver. Binanın önünde dur, telefonun üst kenarını binaya doğrult. Yön seçimi anında bakış azimutu ayrı kaydedilir. Sonradan dönmek kayıtlı işareti değiştirmez. Pusula yoksa bakış yönünü elle seç; konum ve pusula yaklaşık olup sahada doğrulanır. Kırmızı işaret sadece bildirilen afet tarafını sembolik gösterir, gerçek heyelan poligonu, akış yönü, mesafe veya hasar alanı değildir. GPS etüt noktası tek binada gri yaklaşık nokta olarak görünür; birden fazla binaya aynı nokta atanmaz. Saha notunun serbest metninden sınır/konum uydurulmaz.
-- Word'e otomatik uydu görseli, yalnızca kurumun WMS hizmeti raporda çoğaltmaya izin veriyorsa Altlık ayarı > Word raporuna alma yetkisi kutusu işaretlenerek eklenir. WMS CORS desteği ve internet gerekir; aksi durumda rapor görüntüsüz, açıklamayla hazırlanır. MapTiler/Google görseli otomatik dışa aktarma veya depolama yapmaz. Bina konumu, seçim anındaki bakış yönü, afet tarafı ayrı kaydedilir ve Word tablosuna aktarılır.
 - MapTiler anahtarının kullanım koşullarını ve kurum iznini doğrulayın; yalnız harita isteği adres/koordinat bilgisi içerir. Google Maps bağlantısı ayrı dış uygulama açar. Saha notları ve kişisel bilgiler harita servislerine gönderilmez.
