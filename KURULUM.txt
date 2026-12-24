@@ -1,24 +1,27 @@
-ETÜT NOTLARI v0.5.6 - KURULUM / GÜNCELLEME
+ETÜT NOTLARI v0.6.0 - KURULUM / GÜNCELLEME
 
 1. MEVCUT TELEFONDA önce "Yedekle" ile yedeği güvenli konuma alın.
 2. Mevcut GitHub Pages deposunun ana dizinindeki dosyaları bu ZIP'ten çıkan dosyalarla güncelleyin. ZIP'in kendisini yüklemeyin. Başka bir depo/adres kullanırsanız tarayıcının yerel kayıtları otomatik taşınmaz; yedekten almanız gerekir.
 3. Aynı HTTPS adresinde açın; yeni çevrimdışı sürüm indirilir. IndexedDB adı korunmuştur; eski tek taslak kendi etüt kimliğine taşınır. İlk açılışta diğer açık sekmelerin kapatılması gerekebilir.
 4. Yeni etüt kendi taslağını oluşturur. Geri ile çıkınca ayrı saklanır; Kaydet yalnızca o etüdü kaydeder. İlçe seçicisi ve ilçe özetleriyle kayıtları/taslakları filtreleyin.
 
-ADA/PARSEL:
-- Kurumunuzun kullanmaya yetkili olduğu parsel sınırlarını EPSG:4326 (WGS84, GeoJSON; konum sırası boylam/enlem) Polygon/MultiPolygon FeatureCollection formatında dışa aktarın. Her feature'da adaNo/parselNo (ada/parsel da desteklenir), tercihen ilce/mahalle alanları bulunmalıdır.
-- Ana ekranda "Katman yükle" ile dosyayı cihaza alın. Konum alınınca nokta parsel poligonlarıyla çevrimdışı eşleştirilir. GPS belirsizliği veya sınır yakınlığında adaylar gösterilir; doğrulamadan kesin sonuç saymayın.
-- Katman yoksa Yer > Ada/Parsel kısmından koordinatı kopyalayıp resmi TKGM Parsel Sorgu sayfasında sorgulayın, doğrulanan numaraları elle kaydedin. TKGM servislerine izinsiz doğrudan bağlantı kurulmaz. Resmî işlemlerde kurumca yetkili kayıt ve koordinat esastır.
-- Ada/parsel sonucu her etütte kaynak, zaman ve belirsizlik bilgisiyle saklanır. AMB yedekten yüklenirken kaydedilmiş tespit değiştirilmez. Önceki AMB kaydının sürümü bilinmiyorsa bu durum gösterilir.
+YENİLİKLER (v0.6.0):
+- Ada/parsel ve otomatik uydu bölümleri kaldırıldı. Eski kayıtlarda bulunan ada/parsel ve afet tarihi silinmez, varsa raporda görünür. Depodaki parsel.js artık kullanılmaz, silinebilir.
+- Olay sekmesinde afet tarihi yerine dilekçe tarihi vardır. Dilekçenin fotoğrafı veya PDF'i eklenince tarih ve mahalle/köy telefonda okunur, internete gönderilmez. Bulunan bilgiyi kontrol edin; el yazısı çoğu zaman okunamaz.
+- Okuma dosyaları (okuma-*.js ve tur.traineddata.gz, yaklaşık 8 MB) ilk açılıştan sonra arkada iner. Sahaya çıkmadan uygulamayı internet varken bir kez açın.
+- Yer > Konumu elle gir: ondalık veya derece-dakika-saniye, WGS84.
+- Yer > Olayı görüntüde çiz: Google Maps'te ekran görüntüsü alın, ekleyin, alanı ve yön okunu parmakla çizin. Google yazısını ve görüntü atfını kırpmayın.
+- Binaya göre afet yönüne çaprazlar eklendi. Pusula kuralı: binanın önünde durup binaya bakılır; arkası baktığınız yön, sağı +90°, önü +180°. 0.5.6 ile kaydedilmiş yönler eski kuralıyla kalır.
+- Hiçbir şey girilmeden geri dönülen etüt taslak bırakmaz.
 
 YEDEK / GİZLİLİK:
-- Kayıtlar ve taslaklar yalnızca bu cihazın tarayıcı depolamasındadır. Yedek hem tamamlanmış kayıtları hem ayrı taslakları içerir; katmanı başka cihazda tekrar yükleyin.
+- Kayıtlar ve taslaklar yalnızca bu cihazın tarayıcı depolamasındadır. Yedek hem tamamlanmış kayıtları hem ayrı taslakları içerir; dilekçe ve çizimler de yedeğe girer.
 - Yedekte kimlik bilgileri, konum ve fotoğraflar bulunabilir. GitHub'a, herkese açık yere veya yetkisiz servise yüklemeyin.
-- İlk açılıştan sonra internetsiz çalışır; harita altlığı ve konuşma tanıma internet gerektirebilir. Kurum katmanı ve AMB eşleştirmesi çevrimdışıdır.
+- İlk açılıştan sonra internetsiz çalışır; harita altlığı ve konuşma tanıma internet gerektirebilir. AMB eşleştirmesi ve dilekçe okuma çevrimdışıdır.
 - Ekip listesi ekip.js dosyasındadır. Herkese açık depoda isimlerin de açık olacağını unutmayın.
 
 WORD RAPORU / KONUM:
-- Yer sekmesinde Afet yeri (ilçe, köy/mahalle) ilk sıradadır. Haritada yeni sınır çizme ve KML kontrolleri kaldırıldı; eski kayıtların mevcut sınır geometrisi ve fotoğrafları silinmez. İzinli, atıflı uydu/ortofoto görüntüsü ekleme korunmuştur.
+- Yer sekmesinde Afet yeri (ilçe, köy/mahalle) ilk sıradadır. Haritada yeni sınır çizme ve KML kontrolleri kaldırıldı; eski kayıtların mevcut sınır geometrisi ve fotoğrafları silinmez.
 - Binalar sekmesinde bir binayı seçip o binaya göre sağ/sol/ön/arka veya Olay yok seçin. Her bina ayrı kaydedilir ve Word raporuna ayrı yansır. Eski ortak yön kayıtları önceki seçili binalara aktarılır; eski yönlerin doğruluğunu kontrol edin.
 - Not ve foto sekmesinde saha notlarını, teknik değerlendirme ve önerilerinizi tek kutuda yazın veya konuşun. Eski iki kutuda bulunan metinler tek notta birleştirilir. Program mevcut kayıtlardan düzenlenebilir .docx rapor taslağı oluşturur, ölçüm/jeoteknik hesap/hasar derecesi veya idari karar uydurmaz. Word raporunda bina-kat-konut-oturan tablosu, saha fotoğrafları, varsa krokisi ve görüntüsü ile ekip imza alanları bulunur. TC numarası varsayılan olarak rapora girmez; yalnızca yetkili ihtiyaç varsa işaretleyin.
 - Rapor çevrimdışı hazırlanır. Gerçek saha belgelerini yetkisiz platformlara yüklemeyin. Rapor taslağı sorumlu mühendis tarafından kontrol edilmeden imzalanmamalıdır.
@@ -37,8 +40,7 @@ UYDU ALTIĞI / PUSULA (v0.5.3):
 - Harita açıkken mavi nokta gerçek canlı GPS konumunu gösterir; kayıtlı etüt noktasıyla karıştırılmaz. Konumuma git düğmesi ortalar. iPhone'da Yönü aç düğmesine dokunun ve hareket/yön iznini verin. Telefonun pusulası destekliyorsa mavi noktanın ucundaki ok cihazın baktığı yönü gösterir. Sensör yoksa veya yanlışsa ok gösterilmez; pusulayı düz tutun, manyetik metalden uzaklaşın. GPS veya pusula izni verilmezse elle seçim yine çalışır.
 - Pusula ve GPS yalnız harita açıkken takip edilir; yön bilgisi etüt kaydına yazılmaz. Uydu görüntüsü canlı kamera yayını değildir; çekim tarihi ve çözünürlük değişir. Rapor için yalnız yetkili kurum WMS dışa aktarımı kullanılabilir.
 
-OTOMATİK UYDU VE BİNA İŞARETLERİ (v0.5.6):
-- Yer sekmesinde konum alınınca, bir defa ayarlanmış yetkili altlıktan otomatik uydu görüntüsü gelir. MapTiler Hybrid v4 yol ve yer adlarıyla birlikte uydu görüntüsü verir; kurum WMS de desteklenir. Google Maps'te uydu düğmesi ücretsiz resmi Maps URL bağlantısını açar; Google görüntüsünü kopyalamaz ve özel işaretler Google uygulamasına aktarılmaz.
-- Her bina için Binalar > Haritada bina noktasını doğrula ve Pusulayı aç düğmesiyle izin ver. Telefonun üst kenarını baktığın yöne tut. Sağ/sol/ön/arka seçimi anında bakış azimutu ayrı kaydedilir: sağ = bakış +90°, sol = bakış -90°, ön = bakış, arka = bakış +180°. Sonradan dönmek kayıtlı işareti değiştirmez. Pusula yoksa bakış yönünü elle seç; konum ve pusula yaklaşık olup sahada doğrulanır. Kırmızı işaret sadece bildirilen afet tarafını sembolik gösterir, gerçek heyelan poligonu, akış yönü, mesafe veya hasar alanı değildir. GPS etüt noktası tek binada gri yaklaşık nokta olarak görünür; birden fazla binaya aynı nokta atanmaz. Saha notunun serbest metninden sınır/konum uydurulmaz.
+BİNA İŞARETLERİ:
+- Her bina için Binalar > Harita noktası ve pusula yönü > Haritada bina noktasını doğrula ve Pusulayı aç düğmesiyle izin ver. Binanın önünde dur, telefonun üst kenarını binaya doğrult. Yön seçimi anında bakış azimutu ayrı kaydedilir. Sonradan dönmek kayıtlı işareti değiştirmez. Pusula yoksa bakış yönünü elle seç; konum ve pusula yaklaşık olup sahada doğrulanır. Kırmızı işaret sadece bildirilen afet tarafını sembolik gösterir, gerçek heyelan poligonu, akış yönü, mesafe veya hasar alanı değildir. GPS etüt noktası tek binada gri yaklaşık nokta olarak görünür; birden fazla binaya aynı nokta atanmaz. Saha notunun serbest metninden sınır/konum uydurulmaz.
 - Word'e otomatik uydu görseli, yalnızca kurumun WMS hizmeti raporda çoğaltmaya izin veriyorsa Altlık ayarı > Word raporuna alma yetkisi kutusu işaretlenerek eklenir. WMS CORS desteği ve internet gerekir; aksi durumda rapor görüntüsüz, açıklamayla hazırlanır. MapTiler/Google görseli otomatik dışa aktarma veya depolama yapmaz. Bina konumu, seçim anındaki bakış yönü, afet tarafı ayrı kaydedilir ve Word tablosuna aktarılır.
 - MapTiler anahtarının kullanım koşullarını ve kurum iznini doğrulayın; yalnız harita isteği adres/koordinat bilgisi içerir. Google Maps bağlantısı ayrı dış uygulama açar. Saha notları ve kişisel bilgiler harita servislerine gönderilmez.

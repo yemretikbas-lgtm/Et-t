@@ -6,7 +6,8 @@ const buyuk = s => String(s ?? '').toLocaleUpperCase('tr-TR');
 // Seçenek listeleri: yeni seçenek eklemek için yalnızca burayı değiştirmek yeterli.
 const AFET = ['Heyelan', 'Akma', 'Kaya düşmesi', 'Su baskını', 'Çığ', 'Deprem', 'Fırtına', 'Yangın', 'Diğer'];
 const YAPI = ['Yığma', 'Betonarme', 'Karma', 'Ahşap'];
-const YON = ['Arkasında', 'Önünde', 'Sağında', 'Solunda'];
+// Kuşbakışı ızgara sırası; ortadaki boş yer binanın kendisi.
+const YON = ['Sol arkasında', 'Arkasında', 'Sağ arkasında', 'Solunda', 'Sağında', 'Sol önünde', 'Önünde', 'Sağ önünde'];
 const ILCELER = Object.keys(window.KOYLER);
 
 // --- Kayıt alanı: yalnızca bu cihaz ---
@@ -43,13 +44,13 @@ function toast(m) { $('toast').textContent = m; $('toast').classList.add('show')
 // --- Etüt ---
 let e = null, kayitli = false, urls = [];
 const yeniKat = no => ({ no, konut: no < 0 ? 0 : 1, kisiler: [] });
-const yeniBina = () => ({ yapi: '', olayYon: '', haritaKonum:null, bakisYon:null,bakisKaynak:'',bakisZaman:'',bakisDogruluk:null, katlar: [yeniKat(0)] });
+const yeniBina = () => ({ yapi: '', olayYon: '', haritaKonum:null, bakisYon:null,bakisKaynak:'',bakisZaman:'',bakisDogruluk:null,bakisKural:null, katlar: [yeniKat(0)] });
 const gun = (g = new Date()) => `${g.getFullYear()}-${String(g.getMonth() + 1).padStart(2, '0')}-${String(g.getDate()).padStart(2, '0')}`;
 const gunYaz = t => t.split('-').reverse().join('.');
 const yeniEtut = () => ({
   id: crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`, olusturma: new Date().toISOString(),
-  afet: '', afetTarihi: '', etutTarihi: gun(), ekip: hafiza.al('ekip', []).filter(a => EKIP_AD.includes(a)),
-  konum: null, amb: null, ambKaynak: null, parsel: null, ilce: hafiza.al('ilce', ''), koy: '',
+  afet: '', dilekceTarihi: '', dilekce: null, etutTarihi: gun(), ekip: hafiza.al('ekip', []).filter(a => EKIP_AD.includes(a)),
+  konum: null, amb: null, ambKaynak: null, ilce: hafiza.al('ilce', ''), koy: '',
   binalar: [yeniBina()], not: '', alanSiniri:[], haritaGorsel:null, fotolar: []
 });
 const EKIP_AD = window.EKIP.flatMap(g => g.kisiler);
@@ -64,14 +65,20 @@ function yukselt(k) {
     k.binalar = k.binalar.map((b, i) => ({ yapi: b.yapi, katlar: [{ no: 0, konut: b.konut, kisiler: i === 0 && (k.ad || k.tc) ? [{ ad: k.ad || '', tc: k.tc || '' }] : [] }] }));
     delete k.ad; delete k.tc;
   }
-  k.afet ??= ''; k.afetTarihi ??= ''; k.etutTarihi ??= gun(new Date(k.olusturma)); k.ekip ??= []; k.not ??= '';
+  k.afet ??= ''; k.dilekceTarihi ??= ''; k.dilekce ??= null; k.etutTarihi ??= gun(new Date(k.olusturma)); k.ekip ??= []; k.not ??= '';
+  // 0.4.0 ada ve parseli ayrı iki yazı olarak tutuyordu.
+  if (typeof k.ada === 'string' || typeof k.parsel === 'string') {
+    const ada = k.ada || '', parsel = typeof k.parsel === 'string' ? k.parsel : '';
+    k.parsel = ada || parsel ? { ada, parsel, ilce: k.ilce || '', mahalle: k.koy || '', kaynak: 'Elle girildi (önceki sürüm)', zaman: '', belirsiz: true } : null;
+    delete k.ada; delete k.parselKonum;
+  }
   // Eski ortak yönü yalnız daha önce seçilmiş binalara taşı. Yeni alanı asla tekrar ezme.
   const eski = k.olay;
   for (const [i,b] of k.binalar.entries()) {
     if (b.olayYon === undefined) b.olayYon = eski?.yok ? 'Olay yok' :
       eski?.binalar?.includes(i) && YON.includes(eski.yon) ? eski.yon : '';
     if (![...YON,'Olay yok',''].includes(b.olayYon)) b.olayYon='';
-    b.haritaKonum=SAHA.nokta(b.haritaKonum);b.bakisYon=SAHA.bakis(b.bakisYon);b.bakisKaynak=typeof b.bakisKaynak==='string'?b.bakisKaynak:'';b.bakisZaman=typeof b.bakisZaman==='string'?b.bakisZaman:'';b.bakisDogruluk=Number.isFinite(b.bakisDogruluk)?b.bakisDogruluk:null;
+    b.haritaKonum=SAHA.nokta(b.haritaKonum);b.bakisYon=SAHA.bakis(b.bakisYon);b.bakisKaynak=typeof b.bakisKaynak==='string'?b.bakisKaynak:'';b.bakisZaman=typeof b.bakisZaman==='string'?b.bakisZaman:'';b.bakisDogruluk=Number.isFinite(b.bakisDogruluk)?b.bakisDogruluk:null;b.bakisKural=b.bakisKural===2?2:null;
   }
   delete k.olay;
   return k;
@@ -91,7 +98,7 @@ function tcGecerli(t) {
 function eksikListe(k) {
   const x = [], kk = kisiler(k);
   if (!k.afet) x.push(['olay', 'afet türü']);
-  if (!k.afetTarihi) x.push(['olay', 'afet tarihi']);
+  if (!k.dilekceTarihi) x.push(['olay', 'dilekçe tarihi']);
   if (!k.etutTarihi) x.push(['olay', 'etüt tarihi']);
   if (!k.ekip.length) x.push(['olay', 'ekip']);
   if (!k.konum) x.push(['yer', 'konum']);
@@ -105,20 +112,30 @@ function eksikListe(k) {
 }
 const eksikler = k => eksikListe(k).map(x => x[1]);
 
-let taslakT = 0, taslakKuyruk = Promise.resolve();
+let taslakT = 0, taslakKuyruk = Promise.resolve(), ilkHal = null;
+// Kullanıcının girdikleri; kendiliğinden gelen GPS konumu sayılmaz.
+const imza = k => JSON.stringify([k.afet, k.dilekceTarihi, !!k.dilekce, k.etutTarihi, k.ekip, k.konum?.elle ? 1 : 0, k.ilce, k.koy, k.binalar, k.not, !!k.haritaGorsel, k.fotolar.length]);
+const bosEtut = () => ilkHal !== null && imza(e) === ilkHal;
 function taslagiSakla() {
   if (!e) return taslakKuyruk;
+  if (bosEtut()) { clearTimeout(taslakT); taslakT = 0; return taslakKuyruk; }
   clearTimeout(taslakT); taslakT = 0;
   const k = structuredClone(e), eski = kayitli;
   k.guncelleme = new Date().toISOString(); e.guncelleme = k.guncelleme;
   taslakKuyruk = taslakKuyruk.catch(()=>{}).then(()=>islem('taslak','readwrite',s=>s.put({id:k.id,kayitli:eski,etut:k})));
   return taslakKuyruk;
 }
-function taslakYaz() {
+const taslakHata = x => { console.error(x); toast('Taslak saklanamadı. Cihaz depolamasını kontrol edin.'); };
+// Fotoğraflı etüt her harfte baştan yazılmasın diye değişiklikler kısa aralıkla toplanır.
+function taslakYaz(hemen = false) {
   cizSekme();
   // Her etüt kendi anahtarıyla yazılır; başka etüdün taslağı asla silinmez.
-  taslagiSakla().catch(x=>{ console.error(x); toast('Taslak saklanamadı. Cihaz depolamasını kontrol edin.'); });
+  if (hemen) taslagiSakla().catch(taslakHata);
+  else if (!taslakT) taslakT = setTimeout(() => taslagiSakla().catch(taslakHata), 600);
 }
+const taslakBosalt = () => { if (taslakT) taslagiSakla().catch(taslakHata); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) taslakBosalt(); });
+addEventListener('pagehide', taslakBosalt);
 const taslakSil = id => islem('taslak','readwrite',s=>s.delete(id));
 async function etutleriBirlesik() {
   const [kayitlar,taslak] = await Promise.all([hepsi(),taslaklar()]);
@@ -131,19 +148,20 @@ async function etutleriBirlesik() {
 const chip = (grup, v, secili) => `<button type="button" class="chip" data-${grup}="${esc(v)}" aria-pressed="${secili}">${esc(v)}</button>`;
 const stepper = (ad, v, min, max, etiket) => `<button type="button" data-step="${ad}" data-d="-1" aria-label="${etiket} azalt" ${v <= min ? 'disabled' : ''}>−</button><output>${v}</output><button type="button" data-step="${ad}" data-d="1" aria-label="${etiket} artır" ${v >= max ? 'disabled' : ''}>＋</button>`;
 
-function evCiz(yon) {
-  // Kuşbakışı: alt kenar binanın önü. Kırmızı alan olayın olduğu taraf.
-  const yer = { 'Arkasında': 'M6 3h48v11H6z', 'Önünde': 'M6 46h48v11H6z', 'Sağında': 'M46 6h11v48H46z', 'Solunda': 'M3 6h11v48H3z' }[yon];
-  return `<svg viewBox="0 0 60 60" aria-hidden="true">${yer ? `<path d="${yer}" fill="#d72727"/>` : ''}<path d="M18 18h24v24H18z" fill="#cfe0d8" stroke="#0f4c3a" stroke-width="2"/><path d="M18 18l12 12 12-12M30 30v12" fill="none" stroke="#0f4c3a" stroke-width="1.5"/><path d="M27 42h6" stroke="#0f4c3a" stroke-width="5"/></svg>`;
-}
+const EV = '<svg viewBox="12 12 36 36" aria-hidden="true"><path d="M18 18h24v24H18z" fill="#cfe0d8" stroke="#0f4c3a" stroke-width="2"/><path d="M18 18l12 12 12-12M30 30v12" fill="none" stroke="#0f4c3a" stroke-width="1.5"/><path d="M27 42h6" stroke="#0f4c3a" stroke-width="5"/></svg>';
+const yonIzgara = (secili, no) => {
+  const d = YON.map(y => `<button type="button" data-yon="${y}" aria-pressed="${y === secili}">${y}</button>`);
+  d.splice(4, 0, `<div>${EV}</div>`);
+  return `<div class="yon-izgara" role="group" aria-label="${no}. binaya göre afet yönü">${d.join('')}</div><button type="button" class="chip yon-yok" data-yon="Olay yok" aria-pressed="${secili === 'Olay yok'}">Olay yok</button>`;
+};
 function cizKonum() {
   AMB.yaz($('ambResult'), e.amb);
   $('ambKaynakStatus').textContent = e.amb ? 'Kaydedilen AMB katmanı: '+(e.ambKaynak?.surum || 'Eski kayıt — sürüm bilinmiyor') : '';
   if (e.konum) {
     const k = e.konum, koor = `${k.enlem.toFixed(6)}, ${k.boylam.toFixed(6)}`;
-    $('gpsStatus').textContent = k.elle ? `${koor} (haritadan seçildi)` : `${koor} (GPS, ±${Math.round(k.dogruluk)} m)`;
+    $('gpsStatus').textContent = k.elle ? `${koor} (${k.kaynak === 'elle' ? 'elle girildi' : 'haritadan seçildi'})` : `${koor} (GPS, ±${Math.round(k.dogruluk)} m)`;
   }
-  cizParsel();
+  $('googleAc').disabled = !e.konum;
 }
 function cizYer() {
   $('ilceBtn').textContent = e.ilce || 'İlçe seç';
@@ -164,7 +182,7 @@ function cizOlay() {
   const eski = e.ekip.filter(a => !EKIP_AD.includes(a));
   $('ekipList').innerHTML = [...window.EKIP, ...(eski.length ? [{ meslek: 'Diğer', kisiler: eski }] : [])].map(g => `<div class="label">${esc(g.meslek)}</div><div class="chips">${g.kisiler.map(a => chip('ekip', a, e.ekip.includes(a))).join('')}</div>`).join('');
 }
-let seciliBina = 0;
+let seciliBina = 0, yonAcik = false;
 let fotoKuyruk=Promise.resolve();
 function cizBinalar() {
   seciliBina = Math.min(seciliBina, e.binalar.length - 1);
@@ -173,24 +191,25 @@ function cizBinalar() {
   $('binaKutular').innerHTML = e.binalar.map((b, i) => `<button type="button" class="kutu" data-kutu="${i}" aria-pressed="${i === seciliBina}">${i + 1}. bina<span>${esc(b.yapi || 'Yapı cinsi yok')}</span><span>${b.katlar.length} kat, ${binaKisi(b).length} kişi</span><span>${esc(b.olayYon || 'Olay yeri seçilmedi')}</span></button>`).join('');
   const b = e.binalar[seciliBina], bodrum = b.katlar[0].no < 0;
   $('binaDetay').innerHTML = `<h4>${seciliBina + 1}. bina</h4>
-    <div class="label">Bina çevresinde afet nerede? (senin baktığın yöne göre)</div>
-    <div class="bina-yon"><div class="bina-yon-cizim">${evCiz(b.olayYon)}</div><div class="chips" role="group" aria-label="${seciliBina + 1}. binaya göre afet yönü">${[...YON,'Olay yok'].map(y=>chip('yon', y, y === b.olayYon)).join('')}</div></div>
-    <p class="hint">Yalnız bu binanın seçimi değişir.</p>
-    <div class="label">Uydu üzerinde bina noktası</div>
+    <div class="label">Bu binaya göre afet nerede?</div>
+    ${yonIzgara(b.olayYon, seciliBina + 1)}
+    <div class="label">Yapı cinsi</div><div class="yapilar" role="group" aria-label="Yapı cinsi">${YAPI.map(y => chip('yapi', y, y === b.yapi)).join('')}</div>
+    <div class="row line"><span class="label">Kat sayısı (zemin dahil)</span><span class="stepper">${stepper('kat', b.katlar.length - bodrum, 1, 20, 'Kat sayısını')}</span></div>
+    <div class="row line"><span class="label">Bodrum</span><button type="button" class="chip" data-bodrum aria-pressed="${bodrum}">${bodrum ? 'Bodrum var' : 'Bodrum yok'}</button></div>
+    ${b.katlar.map((x, n) => `<div class="kat" data-kat="${n}"><div class="row"><b>${katAdi(x.no)}</b><span>Konut <span class="stepper">${stepper('konut', x.konut, 0, 20, katAdi(x.no) + ' konut sayısını')}</span></span></div>${x.kisiler.map((p, m) => `<button type="button" class="kisi" data-kisi="${m}">${esc(p.ad || 'İsim yok')}<span class="${tcGecerli(p.tc) ? '' : 'bad'}">${esc(p.tc ? p.tc : 'TC yok')}</span></button>`).join('')}<button type="button" class="btn secondary small" data-kisi="yeni">＋ Kişi ekle</button></div>`).join('')}
+    <details class="kutu-detay" id="yonDetay" ${yonAcik ? 'open' : ''}><summary>Harita noktası ve pusula yönü (isteğe bağlı)</summary>
+    <div class="label">Haritada bina noktası</div>
     <button type="button" class="btn secondary wide" data-bina-harita="1">${b.haritaKonum?'Bina noktasını düzelt':'Haritada bina noktasını doğrula'}</button>
     <p class="hint">${b.haritaKonum?b.haritaKonum.enlem.toFixed(6)+', '+b.haritaKonum.boylam.toFixed(6):'GPS etüt noktası bina konumu sayılmaz; bina üstünü seç.'}</p>
     ${b.haritaKonum?'<button type="button" class="btn ghost small" data-bina-nokta-sil="1">Bina noktasını kaldır</button>':''}
     <div class="label">Senin baktığın yön (seçim anı)</div>
     <div class="row"><button type="button" class="btn secondary small" data-pusula-ac="1">Pusulayı aç</button><span id="binaPusulaCanli" class="hint">Pusula bekleniyor</span></div>
-    <p class="hint">Telefonun üst kenarını baktığın tarafa tut. Afet sağında/solunda seçtiğinde o anki pusula yönü saklanır.</p>
-    <p class="status">Kayıtlı bakış: ${b.bakisYon===null||b.bakisYon===undefined?'Belirtilmemiş':Math.round(b.bakisYon)%360+'° ('+esc(b.bakisKaynak||'Kayıtlı')+(Number.isFinite(b.bakisDogruluk)?', ±'+Math.round(b.bakisDogruluk)+'°':'')+')'} ${SAHA.azimut(b.olayYon,b.bakisYon)===null?'':' · Afet: '+Math.round(SAHA.azimut(b.olayYon,b.bakisYon))%360+'°'}</p>
+    <p class="hint">Binanın önünde dur, telefonun üst kenarını binaya doğrult. Afetin yönünü seçtiğinde o anki pusula yönü saklanır.</p>
+    <p class="status">Kayıtlı bakış: ${b.bakisYon===null||b.bakisYon===undefined?'Belirtilmemiş':Math.round(b.bakisYon)%360+'° ('+esc(b.bakisKaynak||'Kayıtlı')+(Number.isFinite(b.bakisDogruluk)?', ±'+Math.round(b.bakisDogruluk)+'°':'')+')'} ${SAHA.azimut(b.olayYon,b.bakisYon,b.bakisKural)===null?'':' · Afet: '+Math.round(SAHA.azimut(b.olayYon,b.bakisYon,b.bakisKural))%360+'°'}</p>
     <button type="button" class="btn secondary small" data-bakis-al="1">Şimdiki bakış yönümü kaydet</button>
     <details><summary>Pusula yoksa baktığın yönü elle seç</summary><div class="chips" role="group" aria-label="Bakış yönü">${SAHA.YONLER.map((y,i)=>chip('bakis',y,b.bakisKaynak==='Elle'&&b.bakisYon===i*45)).join('')}</div></details>
-    <p class="hint">Sağ = baktığın yönden saat yönünde 90°, sol = ters yönde 90°. Sonradan telefon dönse bile kayıtlı afet tarafı değişmez.</p>
-    <div class="label">Yapı cinsi</div><div class="yapilar" role="group" aria-label="Yapı cinsi">${YAPI.map(y => chip('yapi', y, y === b.yapi)).join('')}</div>
-    <div class="row line"><span class="label">Kat sayısı (zemin dahil)</span><span class="stepper">${stepper('kat', b.katlar.length - bodrum, 1, 20, 'Kat sayısını')}</span></div>
-    <div class="row line"><span class="label">Bodrum</span><button type="button" class="chip" data-bodrum aria-pressed="${bodrum}">${bodrum ? 'Bodrum var' : 'Bodrum yok'}</button></div>
-    ${b.katlar.map((x, n) => `<div class="kat" data-kat="${n}"><div class="row"><b>${katAdi(x.no)}</b><span>Konut <span class="stepper">${stepper('konut', x.konut, 0, 20, katAdi(x.no) + ' konut sayısını')}</span></span></div>${x.kisiler.map((p, m) => `<button type="button" class="kisi" data-kisi="${m}">${esc(p.ad || 'İsim yok')}<span class="${tcGecerli(p.tc) ? '' : 'bad'}">${esc(p.tc ? p.tc : 'TC yok')}</span></button>`).join('')}<button type="button" class="btn secondary small" data-kisi="yeni">＋ Kişi ekle</button></div>`).join('')}`;
+    </details>`;
+  $('yonDetay').ontoggle = ev => { yonAcik = ev.target.open; };
   binaPusulaYazi();
 }
 
@@ -236,7 +255,7 @@ function binaPusulaOtomatik(){
 }
 function bakiKaydet(b){
   if(!binaCanli||Date.now()-binaCanli.zaman>=5000)return false;
-  b.bakisYon=binaCanli.a;b.bakisKaynak='Pusula (yaklaşık)';b.bakisZaman=new Date(binaCanli.zaman).toISOString();b.bakisDogruluk=binaCanli.accuracy;return true;
+  b.bakisYon=binaCanli.a;b.bakisKaynak='Pusula (yaklaşık)';b.bakisZaman=new Date(binaCanli.zaman).toISOString();b.bakisDogruluk=binaCanli.accuracy;b.bakisKural=2;return true;
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)binaPusulaDur();else if(e&&sekme==='bina')binaPusulaOtomatik();});
 
@@ -254,7 +273,6 @@ function cizSekme() {
   $('tab-bina').setAttribute('aria-disabled', !e.afet);
   const n = SEKME.findIndex(s => s[0] === sekme);
   $('ileriBtn').textContent = n < 3 ? `İleri: ${SEKME[n + 1][1]}` : 'Kaydet';
-  if(sekme==='yer')sahaOnizle();
 }
 function sekmeAc(s) {
   if (s === 'bina' && !e.afet) { toast('Önce afet türünü seç, binalar sonra açılır.'); s = 'olay'; }
@@ -280,12 +298,12 @@ function cizFoto() {
   $('photoGrid').innerHTML = e.fotolar.map((f, i) => { const u = URL.createObjectURL(f.blob); urls.push(u); return `<div class="photo"><img src="${u}" alt="Saha fotoğrafı ${i + 1}"><button type="button" data-fsil="${i}" aria-label="Fotoğraf ${i + 1} sil">✕</button></div>`; }).join('');
 }
 function formAc(k, eski) {
-  gpsDur(); micDur(); binaPusulaDur(); sahaTemizle();
-  e = yukselt(k); kayitli = eski; delete e._taslak; delete e._kayitli; parselAdaylar=[]; parselSorguDurum='';
+  gpsDur(); micDur(); binaPusulaDur();
+  e = yukselt(k); kayitli = eski; ilkHal = null; delete e._taslak; delete e._kayitli;
   $('gpsStatus').textContent = '';
-  $('afetTarihi').value = e.afetTarihi; $('etutTarihi').value = e.etutTarihi; $('afetTarihi').max = $('etutTarihi').max = gun();
+  $('dilekceTarihi').value = e.dilekceTarihi; $('etutTarihi').value = e.etutTarihi; $('dilekceTarihi').max = $('etutTarihi').max = gun();
   $('notInput').value = e.not || '';
-  $('tcRapor').checked=false; cizAlan();
+  $('tcRapor').checked=false; cizAlan(); cizDilekce(); elleKapat(); yonAcik = false;
   micDugme(false);
   $('formTitle').textContent = eski ? 'Etüdü düzenle' : 'Yeni etüt';
   $('deleteBtn').hidden = false;
@@ -296,7 +314,7 @@ function formAc(k, eski) {
   if (!e.konum) gpsAl();
 }
 async function anaEkran() {
-  gpsDur(); micDur(); binaPusulaDur(); if(haritaUrl)URL.revokeObjectURL(haritaUrl);haritaUrl=null; e = null;sahaTemizle();
+  gpsDur(); micDur(); binaPusulaDur(); if(haritaUrl)URL.revokeObjectURL(haritaUrl);haritaUrl=null; e = null;
   $('formView').hidden = true; $('homeView').hidden = false;
   scrollTo(0, 0);
   await liste();
@@ -332,140 +350,60 @@ async function liste() {
   $('recordList').innerHTML=[...gruplar.entries()].sort(([a],[b])=>a.localeCompare(b,'tr')).map(([i,kk])=>`<h3 class="grup-baslik">${esc(i)} · ${kk.length}</h3>${kk.map(kart).join('')}`).join('');
 }
 
-// --- Ada/parsel: yetkili yerel GeoJSON veya doğrulanmış el kaydı ---
-let parselKatmani=null, parselAdaylar=[], parselSorguDurum='';
-function katmanDurum(){
-  $('parselLayerStatus').textContent=parselKatmani?`${parselKatmani.ad} · ${parselKatmani.veri.length} parsel · ${new Date(parselKatmani.zaman).toLocaleDateString('tr-TR')}`:'Katman yüklü değil. Kurumca yetkili WGS84 GeoJSON poligonlarını yükleyin.';
-}
-function cizParsel(){
-  if(!e)return;
-  const k=e.parsel;
-  $('adaInput').value=k?.ada||''; $('parselNoInput').value=k?.parsel||'';
-  $('parselStatus').textContent=k?`Ada ${k.ada} / Parsel ${k.parsel}${k.ilce||k.mahalle?' · '+[k.ilce,k.mahalle].filter(Boolean).join(', '):''}. Kaynak: ${k.kaynak||'belirtilmemiş'}${k.belirsiz?' — sınır/GPS doğruluğu nedeniyle doğrulayın.':''}`:
-   !e.konum?'Konum alındığında ada/parsel sorgulanabilir.':!parselKatmani?'Yetkili katman yok. Resmi sorgudan doğruladığınız ada/parseli kaydedin.':parselAdaylar.length?'Birden fazla aday ya da sınır yakınlığı var; aday seçmeden doğrulayın.':'Bu koordinat yüklü katmanda eşleşmedi.';
-  if(parselSorguDurum) $('parselStatus').textContent+=' '+parselSorguDurum;
-  $('parselAdaylar').innerHTML=parselAdaylar.map((p,i)=>`<button type="button" class="btn secondary wide" data-parsel-aday="${i}">${esc([p.ilce,p.mahalle].filter(Boolean).join(' '))} Ada ${esc(p.ada)} / Parsel ${esc(p.parsel)} · ${p.icinde?'içinde':'sınıra yakın'} (${p.mesafe} m)</button>`).join('');
-}
-function kaydetParsel(p,belirsiz){
-  e.parsel={ada:p.ada,parsel:p.parsel,ilce:p.ilce||'',mahalle:p.mahalle||'',kaynak:`Yerel katman: ${parselKatmani.ad} · ${parselKatmani.zaman.slice(0,10)} · ${parselKatmani.surum}`,zaman:new Date().toISOString(),belirsiz};
-}
-function parselSorgula(yaz=true){
-  if(!e?.konum||!parselKatmani){if(yaz) toast(!e?.konum?'Önce konum alın.':'Önce yetkili katman yükleyin.');return;}
-  const k=e.konum;
-  parselAdaylar=PARSEL.sorgu(parselKatmani.veri,k.boylam,k.enlem,k.dogruluk);
-  parselSorguDurum=parselAdaylar.length?'Güncel katman: '+parselAdaylar.length+' aday.':'Güncel katmanda eşleşme yok.';
-  if(parselAdaylar.length===1&&parselAdaylar[0].icinde&&parselAdaylar[0].mesafe>Math.max(2,k.dogruluk||0)){
-    kaydetParsel(parselAdaylar[0],false);parselAdaylar=[];parselSorguDurum='';
-  }
-  if(yaz){cizParsel();taslakYaz();}
-}
-function parselAdaySec(i){
-  if(!parselAdaylar[i]||!parselKatmani||!e?.konum)return;
-  kaydetParsel(parselAdaylar[i],true);parselAdaylar=[];parselSorguDurum='';cizParsel();taslakYaz();
-}
-$('parselImportBtn').onclick=()=>$('parselInput').click();
-$('parselInput').onchange=async ev=>{
-  const f=ev.target.files[0];ev.target.value='';if(!f)return;
-  try{
-    const ham=await f.text(), veri=PARSEL.hazirla(JSON.parse(ham));
-    const surum=crypto.subtle?Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ham)))).map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,16):String(f.lastModified);
-    const katman={id:'parsel',ad:f.name,zaman:new Date().toISOString(),surum,veri};
-    await islem('ayarlar','readwrite',s=>s.put(katman));parselKatmani=katman;katmanDurum();toast(veri.length+' yetkili parsel yüklendi.');
-  }catch(x){console.error(x);toast(x.message||'Katman okunamadı.');}
-};
-$('parselSorguBtn').onclick=()=>{
-  if(e?.parsel) return onay('Bu konumun kaydedilmiş ada/parsel tespiti güncel katmanla tekrar sorgulansın mı?','Sorgula',()=>{parselSorgula(true);});
-  parselSorgula(true);
-};
-$('adaInput').onfocus=$('parselNoInput').onfocus=()=>gpsDur();
-$('parselElleBtn').onclick=()=>{
-  if(!e?.konum)return toast('Önce koordinatı kaydedin.');
-  const ada=$('adaInput').value.trim(),parsel=$('parselNoInput').value.trim();
-  if(!ada||!parsel)return toast('Ada ve parsel numarası girin (ada yoksa 0).');
-  e.parsel={ada,parsel,ilce:e.ilce,mahalle:e.koy,kaynak:'Elle girildi — TKGM/kurum kaydından doğrulayın',zaman:new Date().toISOString(),belirsiz:true};
-  parselAdaylar=[];parselSorguDurum='';cizParsel();taslakYaz();
-};
-$('koorKopyala').onclick=async ()=>{
-  const k=e?.konum;if(!k)return toast('Önce konum alın.');
-  const txt=k.enlem.toFixed(6)+', '+k.boylam.toFixed(6);
-  try{await navigator.clipboard.writeText(txt);toast('Koordinat kopyalandı: '+txt);}catch{toast(txt);}
-};
-$('tkgmBtn').onclick=()=>{window.open('https://parselsorgu.tkgm.gov.tr/','_blank','noopener,noreferrer');};
-
 // --- Rapor ve saha sınırı (aynı etüdün içinde saklanır) ---
 let haritaUrl=null;
-let sahaSonUrl='', sahaGorselHazir=false, sahaNesil=0;
-function sahaTemizle(){++sahaNesil;$('sahaUyduTiles').replaceChildren();$('sahaLogo').hidden=true;sahaSonUrl='';sahaGorselHazir=false;const im=$('sahaUyduImg');im.onload=null;im.onerror=null;im.removeAttribute?.('src');$('sahaUyduOnizleme').hidden=true;}
-function sahaOnizle(){
-  if(!e||sekme!=='yer')return;
-  const f=SAHA.cerceve(e),a=AMB.ayarOku();
-  const durum=$('sahaUyduDurum'), atif=$('sahaUyduAtif'), im=$('sahaUyduImg');
-  $('sahaGoogleAc').disabled=!f;
-  if(!f||!a){sahaTemizle();atif.textContent='';durum.textContent=!f?'Konum bekleniyor.':'Uydu için bir kez yetkili altlık ayarı yap. Google Maps bağlantısı anahtarsız açılır.';return;}
-  const url=SAHA.url(a,f);
-  $('sahaUyduSvg').innerHTML=SAHA.svg(f);
-  const eksik=f.bs.filter(b=>!b.kesin||(b.yon&&b.yon!=='Olay yok'&&b.a===null)).length;
-  const not=eksik?' '+eksik+' bina için konum/bakış yönü doğrulanmalı.':'';
-  const hazir=()=>{durum.textContent='Uydu görüntüsü otomatik alındı. Kırmızı = bildirilen taraf (sembolik).'+not;};
-  const logo=$('sahaLogo');logo.hidden=a.provider!=='maptiler';
-  if(!logo.hidden&&logo.firstElementChild&&!logo.firstElementChild.getAttribute('src'))logo.firstElementChild.src='https://api.maptiler.com/resources/logo.svg';
-  if(a.provider==='wms')atif.textContent=a.credit;else atif.innerHTML='<a href="https://www.maptiler.com/copyright/" target="_blank" rel="noopener">© MapTiler</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · © Maxar / görüntü sağlayıcıları';
-  if(url===sahaSonUrl){if(sahaGorselHazir)hazir();return;}
-  sahaSonUrl=url;sahaGorselHazir=false;const nesil=++sahaNesil;
-  $('sahaUyduOnizleme').hidden=true;durum.textContent='Uydu görüntüsü yükleniyor…';
-  const tiles=$('sahaUyduTiles');tiles.replaceChildren();im.hidden=a.provider==='maptiler';im.onload=null;im.onerror=null;im.removeAttribute?.('src');
-  const tamam=()=>{if(nesil!==sahaNesil)return;sahaGorselHazir=true;$('sahaUyduOnizleme').hidden=false;hazir();};
-  const hata=()=>{if(nesil!==sahaNesil)return;++sahaNesil;sahaGorselHazir=false;sahaSonUrl='';$('sahaUyduOnizleme').hidden=true;durum.textContent='Uydu görüntüsü alınamadı. Altlık ayarını veya interneti kontrol edin.';};
-  if(a.provider==='maptiler'){
-    const plan=SAHA.tilePlan(a,f);let kalan=plan.length;
-    if(!kalan)return hata();
-    for(const t of plan){const tile=new Image();tile.alt='';Object.assign(tile.style,{left:t.left+'%',top:t.top+'%',width:t.width+'%',height:t.height+'%'});tile.onload=()=>{if(--kalan===0)tamam()};tile.onerror=hata;tiles.append(tile);tile.src=t.src;}
-  }else{im.onload=tamam;im.onerror=hata;im.src=url;}
-}
-$('sahaUyduAc').onclick=()=>{if(!e)return;const f=SAHA.cerceve(e);AMB.ac({nokta:f?[f.lon,f.lat]:null,saha:()=>e,onAyar:sahaOnizle,baslik:'Saha uydu haritası',altlikAyar:true});};
-$('sahaGoogleAc').onclick=()=>{if(!e)return;const f=SAHA.cerceve(e);if(f)window.open(SAHA.googleUrl({enlem:f.lat,boylam:f.lon}),'_blank','noopener,noreferrer');};
+$('googleAc').onclick=()=>{if(e?.konum)window.open(SAHA.googleUrl(e.konum),'_blank','noopener,noreferrer');};
 
-function cizAlan(){
-  if(haritaUrl)URL.revokeObjectURL(haritaUrl);haritaUrl=null;
-  if(!e)return;
-  const g=e.haritaGorsel;
-  $('haritaKaynak').value=g?.kaynak||e.haritaKaynak||'';
-  $('haritaTarih').value=g?.tarih||e.haritaTarih||'';
-  $('haritaOnizleme').replaceChildren();
-  if(g?.blob){haritaUrl=URL.createObjectURL(g.blob);const im=new Image();im.src=haritaUrl;im.alt='Eklenen harita görüntüsü';im.className='harita-resim';$('haritaOnizleme').append(im);const btn=document.createElement('button');btn.type='button';btn.className='btn secondary small';btn.textContent='Görüntüyü kaldır';btn.onclick=()=>{e.haritaGorsel=null;cizAlan();taslakYaz();};$('haritaOnizleme').append(btn);}
+let haritaNo=0;
+async function cizAlan(){
+  const no=++haritaNo,kap=$('haritaOnizleme');
+  if(haritaUrl)URL.revokeObjectURL(haritaUrl);haritaUrl=null;kap.replaceChildren();
+  const g=e?.haritaGorsel;$('haritaIpucu').hidden=!!g;
+  if(!g?.blob)return;
+  let blob=g.blob;
+  if(g.cizim?.length)try{blob=await CIZIM.birlestir(g.blob,g.cizim);}catch(x){console.warn('Çizim gösterilemedi',x);}
+  if(no!==haritaNo)return;
+  haritaUrl=URL.createObjectURL(blob);
+  kap.innerHTML=`<img class="harita-resim" src="${haritaUrl}" alt="Olay yeri görüntüsü"><div class="photo-buttons"><button type="button" class="btn primary" id="cizBtn">${g.cizim?.length?'Çizimi düzelt':'Olayı çiz'}</button><button type="button" class="btn secondary" id="haritaSil">Görüntüyü kaldır</button></div>`;
+  $('cizBtn').onclick=olayiCiz;
+  $('haritaSil').onclick=()=>onay('Görüntü ve üzerindeki çizim silinsin mi?','Sil',()=>{e.haritaGorsel=null;cizAlan();taslakYaz(true);});
+}
+function olayiCiz(){
+  const k=e,g=k?.haritaGorsel;if(!g)return;
+  CIZIM.ac(g.blob,g.cizim,c=>{if(e!==k||k.haritaGorsel!==g)return;g.cizim=c;cizAlan();taslakYaz(true);}).catch(x=>{console.error(x);toast('Görüntü açılamadı.');});
 }
 function indir(blob,ad){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=ad;a.click();setTimeout(()=>URL.revokeObjectURL(u),60000);}
 function raporAd(k,uzanti){return 'Etut_'+(k.ilce||'Rize').replace(/[^a-zA-Z0-9ğüşıöçĞÜŞİÖÇ_-]/g,'_')+'_'+(k.etutTarihi||gun())+'_'+k.id.slice(0,8)+'.'+uzanti;}
-for(const [id,key] of [['haritaKaynak','kaynak'],['haritaTarih','tarih']]) $(id).oninput=ev=>{if(e.haritaGorsel)e.haritaGorsel[key]=ev.target.value;else e[id]=ev.target.value;taslakYaz();};
 $('haritaInput').onchange=async ev=>{
   const f=ev.target.files[0],k=e; ev.target.value='';if(!f||!k)return;
   if(!['image/jpeg','image/png'].includes(f.type))return toast('JPG veya PNG görüntüsü seçin.');
   if(f.size>20*1024*1024)return toast('20 MB altı görüntü seçin.');
   // Atıf ve görüntü bilgisi kırpılmadan orijinal dosya korunur.
-  k.haritaGorsel={blob:f,kaynak:$('haritaKaynak').value.trim()||'Kullanıcı tarafından eklenen görüntü',tarih:$('haritaTarih').value.trim()||'Belirtilmemiş'};
-  cizAlan();taslakYaz();
+  k.haritaGorsel={blob:new Blob([await f.arrayBuffer()],{type:f.type}),kaynak:'Google Maps ekran görüntüsü',tarih:gunYaz(gun()),cizim:[]};
+  if(e!==k)return;
+  cizAlan();taslakYaz(true);olayiCiz();
 };
 $('wordBtn').onclick=async ()=>{
   if(!e)return;const k=e,b=$('wordBtn');b.disabled=true;
   try{ await fotoKuyruk.catch(()=>{});await taslagiSakla();const roles=Object.fromEntries(window.EKIP.flatMap(g=>g.kisiler.map(n=>[n,g.meslek])));
-    let sketch=null;try{sketch=await RAPOR.kroki(k);}catch(x){console.warn('Kroki çizilemedi',x);}
+    // Çizimli görüntü varken yalnız tek nokta gösteren boş krokiler rapora eklenmez.
+    const krokiGerek=!k.haritaGorsel||RAPOR.polygonGecerli(k.alanSiniri), binaKrokiGerek=!k.haritaGorsel||k.binalar.some(b=>b.haritaKonum);
+    let sketch=null;if(krokiGerek)try{sketch=await RAPOR.kroki(k);}catch(x){console.warn('Kroki çizilemedi',x);}
     let uydu=null,uyduHata='';
     try{uydu=await SAHA.raporGorsel(k,AMB.ayarOku());}catch(x){uyduHata=x.message;console.warn(x);}
-    let sahaKroki=null;if(!uydu)try{sahaKroki=await SAHA.kroki(k);}catch(x){console.warn('Bina krokisi oluşturulamadı',x);}
-    const blob=await RAPOR.word(k,{roles,tc:$('tcRapor').checked,sketch,uydu,uyduHata,sahaKroki});indir(blob,raporAd(k,'docx'));toast(uyduHata?'Word hazır; otomatik ortofoto alınamadı.':'Word raporu hazır.');
+    let sahaKroki=null;if(!uydu&&binaKrokiGerek)try{sahaKroki=await SAHA.kroki(k);}catch(x){console.warn('Bina krokisi oluşturulamadı',x);}
+    let harita=null;if(k.haritaGorsel?.cizim?.length)harita=await CIZIM.birlestir(k.haritaGorsel.blob,k.haritaGorsel.cizim);
+    const blob=await RAPOR.word(k,{harita,roles,tc:$('tcRapor').checked,sketch,uydu,uyduHata,sahaKroki});indir(blob,raporAd(k,'docx'));toast(uyduHata?'Word hazır; otomatik ortofoto alınamadı.':'Word raporu hazır.');
   }catch(x){console.error(x);toast('Rapor oluşturulamadı.');}finally{b.disabled=false;}
 };
 
 // --- GPS ---
 let izle = null, gpsT;
 function gpsDur() { if (izle !== null) navigator.geolocation.clearWatch(izle); izle = null; clearTimeout(gpsT); $('gpsBtn').disabled = false; }
-function konumYaz(enlem, boylam, dogruluk, elle) {
-  const degisti=!e.konum||e.konum.enlem!==enlem||e.konum.boylam!==boylam;
-  e.konum = { enlem, boylam, dogruluk, elle, zaman: new Date().toISOString() };
+function konumYaz(enlem, boylam, dogruluk, elle, kaynak = '') {
+  e.konum = { enlem, boylam, dogruluk, elle, kaynak, zaman: new Date().toISOString() };
   e.amb = AMB.kontrol(boylam, enlem, dogruluk);
   e.ambKaynak={surum:'Rize 2026 (paket v0.3.0 katmanı)',zaman:e.konum.zaman};
-  if(degisti){e.parsel=null;parselAdaylar=[];parselSorguDurum='';}
-  if(!e.parsel) parselSorgula(false);
   cizKonum(); taslakYaz();
 }
 const gpsHata = x => ({ 1: 'Konum izni verilmedi. Telefon ayarlarından izin ver ya da noktayı haritadan seç.', 2: 'Konum belirlenemedi. Açık alanda tekrar dene.', 3: 'GPS cevap vermedi. Tekrar dene.' }[x.code] || 'Konum alınamadı.');
@@ -485,6 +423,82 @@ function gpsAl() {
   gpsT = setTimeout(() => { if (iyi < Infinity) gpsDur(); else gpsT = setTimeout(() => { gpsDur(); $('gpsStatus').textContent = 'Konum alınamadı. Tekrar dene ya da haritadan seç.'; }, 10000); }, 15000);
 }
 
+// --- Konumu elle girme ---
+function elleKapat() { $('elleKonum').hidden = true; $('elleBtn').setAttribute('aria-expanded', 'false'); }
+const ELLE_IPUCU = $('elleHata').textContent;
+function elleMesaj(m) { $('elleHata').textContent = m || ELLE_IPUCU; $('elleHata').className = 'hint' + (m ? ' bad' : ''); }
+$('elleBtn').onclick = () => {
+  if (!$('elleKonum').hidden) return elleKapat();
+  gpsDur();
+  $('enlemInput').value = e.konum ? e.konum.enlem.toFixed(6) : ''; $('boylamInput').value = e.konum ? e.konum.boylam.toFixed(6) : '';
+  elleMesaj(''); $('elleKonum').hidden = false; $('elleBtn').setAttribute('aria-expanded', 'true');
+};
+// Ondalık (nokta veya virgül) ya da derece-dakika-saniye kabul edilir.
+function derece(t) {
+  const s = t.trim().replace(/[NSEWKGDB]/gi, '').replace(/,/g, '.');
+  if (/^\d{1,3}(\.\d+)?\s*°?$/.test(s)) return parseFloat(s);
+  const m = s.match(/^(\d{1,3})\s*[°\s]\s*(\d{1,2}(?:\.\d+)?)\s*['′’\s]?\s*(?:(\d{1,2}(?:\.\d+)?)\s*(?:["″”]|''|’’)?)?$/);
+  return m && +m[2] < 60 && +(m[3] || 0) < 60 ? +m[1] + m[2] / 60 + (m[3] || 0) / 3600 : NaN;
+}
+// "41.0114, 40.7242" gibi iki değer tek kutuya yapıştırılırsa ikiye ayrılır.
+$('enlemInput').onpaste = ev => {
+  const p = ev.clipboardData.getData('text').trim().replace(/^\(|\)$/g, ''), m = p.match(/^(.*\d\.\d+)\s*[,;\s]\s*(\d.*)$/) || p.match(/^(.+?["″”]\s*[NK]?)[,\s]+(\d.*)$/i) || p.match(/^(\d+,\d+)\s*[;,]?\s+(\d+,\d+)$/);
+  if (!m) return;
+  ev.preventDefault(); $('enlemInput').value = m[1].trim(); $('boylamInput').value = m[2].trim();
+};
+$('elleKonum').onsubmit = ev => {
+  ev.preventDefault();
+  const en = derece($('enlemInput').value), boy = derece($('boylamInput').value), k = e;
+  if (!Number.isFinite(en) || !Number.isFinite(boy) || en > 85 || boy > 180) return elleMesaj('Koordinat anlaşılamadı. Örnek: 41,012345 ve 40,712345');
+  const yaz = () => { if (e !== k) return; gpsDur(); konumYaz(en, boy, 0, true, 'elle'); elleKapat(); };
+  // Rize ve yakın çevresi dışı çoğunlukla yazım hatasıdır.
+  if (en < 40.3 || en > 41.4 || boy < 40.2 || boy > 41.6) return elleMesaj('Bu nokta Rize dışında kalıyor. Rakamları kontrol et.');
+  elleMesaj(''); yaz();
+};
+
+// --- Dilekçe: telefonda okunur, tarih ve mahalle önerilir ---
+let dilekceUrl = null, dilekceNo = 0;
+const dilekceMesaj = m => { $('dilekceDurum').textContent = m; };
+function cizDilekce() {
+  if (dilekceUrl) URL.revokeObjectURL(dilekceUrl);
+  dilekceUrl = null; ++dilekceNo; dilekceMesaj(''); dilekceBilgi();
+}
+function dilekceBilgi() {
+  const d = e.dilekce, kap = $('dilekceBilgi');
+  if (dilekceUrl) URL.revokeObjectURL(dilekceUrl); dilekceUrl = null;
+  if (!d) return kap.replaceChildren();
+  const tarih = (d.tarihler || []).filter(t => t !== e.dilekceTarihi), yer = (d.yerler || []).filter(y => y.ilce !== e.ilce || y.koy !== e.koy);
+  dilekceUrl = d.onizleme ? URL.createObjectURL(d.onizleme) : null;
+  kap.innerHTML = (tarih.length ? `<div class="label">Dilekçedeki ${e.dilekceTarihi ? 'diğer ' : ''}tarihler</div><div class="chips">${tarih.slice(0, 4).map(t => `<button type="button" class="chip" data-dtarih="${t}">${gunYaz(t)}</button>`).join('')}</div>` : '') +
+    (yer.length ? `<div class="label">Dilekçedeki yer bunlardan biri mi?</div><div class="chips">${yer.map(y => `<button type="button" class="chip" data-dyer="${esc(y.koy)}" data-dilce="${esc(y.ilce)}">${esc(y.koy)}, ${esc(y.ilce)}</button>`).join('')}</div>` : '') +
+    `<details><summary>Dilekçeyi göster</summary>${dilekceUrl ? `<img src="${dilekceUrl}" alt="Dilekçe">` : '<p class="hint">Bu PDF önizlenemiyor.</p>'}<button type="button" class="btn ghost small" data-dsil="1">Dilekçeyi kaldır</button></details>`;
+}
+const yerYaz = y => { e.ilce = y.ilce; e.koy = y.koy; hafiza.yaz('ilce', y.ilce); cizYer(); };
+async function dilekceAl(input) {
+  const f = input.files[0], k = e; input.value = '';
+  if (!f || !k) return;
+  if (f.size > 25 * 1024 * 1024) return toast('25 MB altı bir dosya seç.');
+  const no = ++dilekceNo, gecerli = () => e === k && no === dilekceNo;
+  dilekceMesaj('Dilekçe açılıyor…');
+  let h;
+  try { h = await DILEKCE.hazirla(f); } catch (x) { console.error(x); if (gecerli()) dilekceMesaj('Bu dosya açılamadı. Fotoğraf veya PDF seç.'); return; }
+  if (!gecerli()) return;
+  k.dilekce = { ad: f.name, blob: h.blob, onizleme: h.onizleme, zaman: new Date().toISOString(), tarihler: [], yerler: [] };
+  dilekceBilgi(); taslakYaz(true); dilekceMesaj('Dilekçe okunuyor…');
+  try {
+    const metin = await DILEKCE.oku(h, y => { if (gecerli()) dilekceMesaj(`Dilekçe okunuyor… %${y}`); });
+    if (!gecerli()) return;
+    const t = DILEKCE.tarihler(metin), y = DILEKCE.yer(metin, k.ilce), alinan = [];
+    k.dilekce.tarihler = t; k.dilekce.yerler = y.adaylar;
+    // Elle girilmiş bilgi değiştirilmez; bulunan değer düğme olarak önerilir.
+    if (t[0] && !k.dilekceTarihi) { k.dilekceTarihi = $('dilekceTarihi').value = t[0]; alinan.push(`tarih ${gunYaz(t[0])}`); }
+    if (y.kesin && !k.koy) { yerYaz(y.adaylar[0]); alinan.push(`${k.koy}, ${k.ilce}`); }
+    dilekceMesaj(alinan.length ? `Dilekçeden alındı: ${alinan.join(' · ')}. Kontrol et.` : t.length || y.adaylar.length ? 'Bulunanlar aşağıda, uygun olana dokun.' : 'Tarih ve mahalle okunamadı. El yazısı çoğu zaman okunamaz; elle seç.');
+    dilekceBilgi(); taslakYaz(true);
+  } catch (x) { console.error(x); if (gecerli()) dilekceMesaj('Dilekçe eklendi ama okunamadı. Tarihi ve mahalleyi elle seç.'); }
+}
+$('dilekceKamera').onchange = $('dilekceDosya').onchange = ev => dilekceAl(ev.target);
+
 // --- Fotoğraf ---
 async function fotoEkle(input) {
   const k = e, dosyalar = [...input.files];
@@ -499,7 +513,7 @@ async function fotoEkle(input) {
       k.fotolar.push({ blob, zaman: new Date().toISOString() });
     } catch (x) { console.error(x); toast('Bir fotoğraf açılamadı.'); }
   }
-  if (e === k) { cizFoto(); taslakYaz(); }
+  if (e === k) { cizFoto(); taslakYaz(true); }
 }
 
 // --- Konuşarak not: her oturum önceki metnin SONUNDAN devam eder ---
@@ -530,8 +544,7 @@ function micKaydet(hemen=false){
   if(!e)return;
   // Çok uzun metnin her kısmi hecesinde tam IndexedDB kopyası sıraya yığılmasın.
   // Her 400ms'de ilerleme, her kesin sonuçta ve duruşta anında kaydet.
-  if(hemen){clearTimeout(taslakT);taslakT=0;taslakYaz();return;}
-  if(!taslakT)taslakT=setTimeout(()=>{taslakT=0;taslakYaz();},400);
+  taslakYaz(hemen);
 }
 function micDinle(o){
   if(mic!==o||e!==o.etut||!o.istiyor)return;
@@ -657,11 +670,11 @@ const b64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload 
 async function yedekle() {
   const [tum,tas] = await Promise.all([hepsi(),taslaklar()]);
   if (!tum.length && !tas.length) return toast('Yedeklenecek kayıt yok.');
-  const encode=async k=>({...k,haritaGorsel:k.haritaGorsel?.blob?{kaynak:k.haritaGorsel.kaynak,tarih:k.haritaGorsel.tarih,veri:await b64(k.haritaGorsel.blob)}:null,fotolar:await Promise.all(k.fotolar.map(async f=>({zaman:f.zaman,veri:await b64(f.blob)})))});
+  const encode=async k=>({...k,haritaGorsel:k.haritaGorsel?.blob?{kaynak:k.haritaGorsel.kaynak,tarih:k.haritaGorsel.tarih,cizim:k.haritaGorsel.cizim||[],veri:await b64(k.haritaGorsel.blob)}:null,dilekce:k.dilekce?.blob?{...k.dilekce,blob:undefined,veri:await b64(k.dilekce.blob),onizleme:k.dilekce.onizleme?await b64(k.dilekce.onizleme):null}:null,fotolar:await Promise.all(k.fotolar.map(async f=>({zaman:f.zaman,veri:await b64(f.blob)})))});
   const etutler=await Promise.all(tum.map(encode));
   const taslak=await Promise.all(tas.map(async t=>({id:t.id,kayitli:t.kayitli,etut:await encode(t.etut)})));
   const a = document.createElement('a'), g = new Date(), iki = n => String(n).padStart(2, '0');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify({ tur: 'etut-notlari', surum: 4, etutler, taslaklar:taslak })], { type: 'application/json' }));
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ tur: 'etut-notlari', surum: 5, etutler, taslaklar:taslak })], { type: 'application/json' }));
   a.download = `Etut_Yedek_${g.getFullYear()}-${iki(g.getMonth() + 1)}-${iki(g.getDate())}_${iki(g.getHours())}${iki(g.getMinutes())}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
@@ -675,27 +688,32 @@ function yedektenCoz(k) {
   b.id = k.id; b.olusturma = yazi(k.olusturma) || b.olusturma;
   b.guncelleme = yazi(k.guncelleme) || b.olusturma;
   for (const a of ['ilce', 'koy', 'not']) b[a] = yazi(k[a]);
-  b.haritaKaynak=yazi(k.haritaKaynak);b.haritaTarih=yazi(k.haritaTarih);
   if(RAPOR.polygonGecerli(k.alanSiniri)) b.alanSiniri=k.alanSiniri.map(q=>[...q]);
-  if(k.haritaGorsel?.veri){const [bas,veri]=k.haritaGorsel.veri.split(',');if(!/^data:image\/(jpeg|png);base64$/.test(bas))throw Error('Harita görüntüsü türü');b.haritaGorsel={kaynak:yazi(k.haritaGorsel.kaynak),tarih:yazi(k.haritaGorsel.tarih),blob:new Blob([Uint8Array.from(atob(veri),c=>c.charCodeAt(0))],{type:bas.includes('png')?'image/png':'image/jpeg'})};}
-  for (const a of ['afetTarihi', 'etutTarihi']) b[a] = /^\d{4}-\d\d-\d\d$/.test(k[a]) ? k[a] : '';
+  if(k.haritaGorsel?.veri){const [bas,veri]=k.haritaGorsel.veri.split(',');if(!/^data:image\/(jpeg|png);base64$/.test(bas))throw Error('Harita görüntüsü türü');b.haritaGorsel={kaynak:yazi(k.haritaGorsel.kaynak),tarih:yazi(k.haritaGorsel.tarih),cizim:CIZIM.gecerli(k.haritaGorsel.cizim),blob:new Blob([Uint8Array.from(atob(veri),c=>c.charCodeAt(0))],{type:bas.includes('png')?'image/png':'image/jpeg'})};}
+  const tarihMi = t => /^\d{4}-\d\d-\d\d$/.test(t);
+  for (const a of ['dilekceTarihi', 'etutTarihi']) b[a] = tarihMi(k[a]) ? k[a] : '';
+  if (tarihMi(k.afetTarihi)) b.afetTarihi = k.afetTarihi;
+  if (k.dilekce?.veri) {
+    const coz = (v, turler) => { const [bas, veri] = v.split(','), tur = bas.match(/^data:([^;]+);base64$/)?.[1]; if (!turler.includes(tur)) throw Error('dilekçe türü'); return new Blob([Uint8Array.from(atob(veri), c => c.charCodeAt(0))], { type: tur }); };
+    b.dilekce = { ad: yazi(k.dilekce.ad), zaman: yazi(k.dilekce.zaman), blob: coz(k.dilekce.veri, ['image/jpeg', 'application/pdf']), onizleme: k.dilekce.onizleme ? coz(k.dilekce.onizleme, ['image/jpeg']) : null,
+      tarihler: (k.dilekce.tarihler || []).filter(tarihMi), yerler: (k.dilekce.yerler || []).filter(y => window.KOYLER[y?.ilce]?.includes(y.koy)).map(({ ilce, koy }) => ({ ilce, koy })) };
+  }
   b.afet = AFET.includes(k.afet) ? k.afet : '';
   b.ekip = (k.ekip || []).filter(a => typeof a === 'string');
   if (!ILCELER.includes(b.ilce)) b.ilce = '';
   if (k.konum && sayi(k.konum.enlem) && sayi(k.konum.boylam)) {
-    b.konum = { enlem: k.konum.enlem, boylam: k.konum.boylam, dogruluk: sayi(k.konum.dogruluk) ? k.konum.dogruluk : 0, elle: !!k.konum.elle, zaman: yazi(k.konum.zaman) };
+    b.konum = { enlem: k.konum.enlem, boylam: k.konum.boylam, dogruluk: sayi(k.konum.dogruluk) ? k.konum.dogruluk : 0, elle: !!k.konum.elle, kaynak: yazi(k.konum.kaynak), zaman: yazi(k.konum.zaman) };
     // Eski gözlemi yeni katmanla değiştirme. Eski sürüm bilinmiyorsa açıkça belirt.
     if(k.amb && typeof k.amb.icinde==='boolean' && Array.isArray(k.amb.no)) {
       b.amb={icinde:k.amb.icinde,no:k.amb.no.map(String),sinir:Number.isFinite(k.amb.sinir)?k.amb.sinir:0,yakin:!!k.amb.yakin};
       b.ambKaynak=k.ambKaynak&&typeof k.ambKaynak.surum==='string'?{surum:k.ambKaynak.surum,zaman:yazi(k.ambKaynak.zaman)}:{surum:'Eski kayıt — sürüm bilinmiyor',zaman:''};
     }
-    if(k.parsel && typeof k.parsel.ada==='string' && typeof k.parsel.parsel==='string') b.parsel={ada:k.parsel.ada,parsel:k.parsel.parsel,ilce:yazi(k.parsel.ilce),mahalle:yazi(k.parsel.mahalle),kaynak:yazi(k.parsel.kaynak),zaman:yazi(k.parsel.zaman),belirsiz:!!k.parsel.belirsiz};
-
   }
+  if(k.parsel && typeof k.parsel.ada==='string' && typeof k.parsel.parsel==='string') b.parsel={ada:k.parsel.ada,parsel:k.parsel.parsel,ilce:yazi(k.parsel.ilce),mahalle:yazi(k.parsel.mahalle),kaynak:yazi(k.parsel.kaynak),zaman:yazi(k.parsel.zaman),belirsiz:!!k.parsel.belirsiz};
   b.binalar = k.binalar.map(x => ({ 
     yapi: YAPI.includes(x.yapi) ? x.yapi : '',
     olayYon: [...YON,'Olay yok'].includes(x.olayYon) ? x.olayYon : '',
-    haritaKonum:SAHA.nokta(x.haritaKonum),bakisYon:SAHA.bakis(x.bakisYon),bakisKaynak:yazi(x.bakisKaynak),bakisZaman:yazi(x.bakisZaman),bakisDogruluk:sayi(x.bakisDogruluk)?x.bakisDogruluk:null,
+    haritaKonum:SAHA.nokta(x.haritaKonum),bakisYon:SAHA.bakis(x.bakisYon),bakisKaynak:yazi(x.bakisKaynak),bakisZaman:yazi(x.bakisZaman),bakisDogruluk:sayi(x.bakisDogruluk)?x.bakisDogruluk:null,bakisKural:x.bakisKural===2?2:null,
     katlar: x.katlar.map(y => ({ no: Math.trunc(+y.no) || 0, konut: Math.max(0, Math.trunc(+y.konut) || 0), kisiler: y.kisiler.map(p => ({ ad: yazi(p.ad), tc: yazi(p.tc) })) }))
   }));
   if (b.binalar.some(x => !x.katlar.length)) throw new Error('katsız bina');
@@ -731,7 +749,7 @@ async function yedektenAl(dosya) {
 
 async function kaydet() {
   const k = e;
-  gpsDur(); micDur(); clearTimeout(taslakT);
+  gpsDur(); micDur(); clearTimeout(taslakT); taslakT = 0;
   await fotoKuyruk.catch(()=>{});
   k.guncelleme = new Date().toISOString();
   $('saveBtn').disabled = true;
@@ -756,7 +774,6 @@ document.addEventListener('click', ev => {
   if ('close' in d) return b.closest('dialog').close();
   if(d.filtre){$('ilceFiltre').value=d.filtre;hafiza.yaz('ilce-filtre',d.filtre);return liste();}
   if(d.id) return etutleriBirlesik().then(t=>{const k=t.find(x=>x.id===d.id);if(k)formAc(k,k._kayitli);});
-  if(d.parselAday!==undefined && e) return parselAdaySec(+d.parselAday);
   if (!e) return;
   if (d.ilce) { if (e.ilce !== d.ilce) { e.ilce = d.ilce; e.koy = ''; hafiza.yaz('ilce', d.ilce); } cizYer(); taslakYaz(); return secimAc('koy'); }
   if (d.koy) {
@@ -764,6 +781,9 @@ document.addEventListener('click', ev => {
     hafiza.yaz('koy-' + e.ilce, [d.koy, ...hafiza.al('koy-' + e.ilce, []).filter(v => v !== d.koy)].slice(0, 4));
     $('koyDialog').close(); cizYer(); return taslakYaz();
   }
+  if (d.dtarih) { e.dilekceTarihi = $('dilekceTarihi').value = d.dtarih; dilekceBilgi(); return taslakYaz(); }
+  if (d.dyer) { yerYaz({ ilce: d.dilce, koy: d.dyer }); dilekceBilgi(); return taslakYaz(); }
+  if (d.dsil) return onay('Dilekçe dosyası bu etütten kaldırılsın mı? Tarih ve mahalle kalır.', 'Kaldır', () => { e.dilekce = null; cizDilekce(); taslakYaz(true); });
   if (d.fsil) { e.fotolar.splice(+d.fsil, 1); cizFoto(); return taslakYaz(); }
   if (d.tab) return sekmeAc(d.tab);
   if (d.afet) { e.afet = e.afet === d.afet ? '' : d.afet; cizOlay(); taslakYaz(); return odak(b); }
@@ -780,7 +800,7 @@ document.addEventListener('click', ev => {
   };
   if (d.binaHarita) {
     const k=e, q=bina.haritaKonum||e.konum;
-    return AMB.ac({nokta:SAHA.valid(q)?[q.boylam,q.enlem]:null,saha:()=>e,onAyar:sahaOnizle,baslik:(seciliBina+1)+'. bina — evin üstünü seç',sec:(lon,lat)=>{
+    return AMB.ac({nokta:SAHA.valid(q)?[q.boylam,q.enlem]:null,saha:()=>e,baslik:(seciliBina+1)+'. bina — evin üstünü seç',sec:(lon,lat)=>{
       if(e!==k||!k.binalar.includes(bina))return;
       bina.haritaKonum={enlem:lat,boylam:lon};cizBinalar();taslakYaz();
     }});
@@ -788,7 +808,7 @@ document.addEventListener('click', ev => {
   if(d.binaNoktaSil){bina.haritaKonum=null;return bitir();}
   if(d.pusulaAc)return binaPusulaAc();
   if(d.bakisAl){if(!bakiKaydet(bina))return toast('Güncel pusula yönü yok; pusulayı aç veya elle seç.');return bitir();}
-  if(d.bakis){const i=SAHA.YONLER.indexOf(d.bakis);if(i<0)return;bina.bakisYon=i*45;bina.bakisKaynak='Elle';bina.bakisZaman=new Date().toISOString();bina.bakisDogruluk=null;return bitir();}
+  if(d.bakis){const i=SAHA.YONLER.indexOf(d.bakis);if(i<0)return;bina.bakisYon=i*45;bina.bakisKaynak='Elle';bina.bakisKural=2;bina.bakisZaman=new Date().toISOString();bina.bakisDogruluk=null;return bitir();}
   if (d.kisi) return kisiAc(kat, d.kisi === 'yeni' ? kat.kisiler.length : +d.kisi);
   if (d.kutu !== undefined) { seciliBina = +d.kutu; cizBinalar(); return odak(b); }
   if (d.step === 'bina') {
@@ -815,17 +835,16 @@ function odak(b) {
   const izi = Object.entries(b.dataset).map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`).join(''), kat = b.closest('.kat')?.dataset.kat;
   document.querySelector((kat ? `.kat[data-kat="${kat}"] ` : '#formView ') + izi)?.focus({ preventScroll: true });
 }
-$('newBtn').onclick = async () => {
-  formAc(yeniEtut(), false);
-  try{await taslagiSakla();}catch(x){console.error(x);toast('Yeni taslak saklanamadı.');}
+$('newBtn').onclick = () => {
+  const k = yeniEtut(); formAc(k, false); ilkHal = imza(k);
 };
 $('backBtn').onclick = async () => {
   gpsDur(); micDur();
-  try { await fotoKuyruk.catch(()=>{}); await taslagiSakla(); await anaEkran(); } catch(x) { console.error(x); toast('Taslak saklanamadı; tekrar deneyin.'); }
+  try { await fotoKuyruk.catch(()=>{}); const bos = bosEtut() && e.id; await taslagiSakla(); if (bos) await taslakSil(bos); await anaEkran(); } catch(x) { console.error(x); toast('Taslak saklanamadı; tekrar deneyin.'); }
 };
 $('saveBtn').onclick = kaydet;
 $('deleteBtn').onclick = () => onay('Yalnızca bu etüt ve fotoğrafları silinsin mi? Geri alınamaz.', 'Sil', async () => {
-  gpsDur();micDur();const id=e.id; await fotoKuyruk.catch(()=>{}); await taslakKuyruk.catch(()=>{});
+  gpsDur();micDur();clearTimeout(taslakT);taslakT=0;const id=e.id; await fotoKuyruk.catch(()=>{}); await taslakKuyruk.catch(()=>{});
   await new Promise((ok,no)=>{const t=db.transaction(['etutler','taslak'],'readwrite');t.objectStore('etutler').delete(id);t.objectStore('taslak').delete(id);t.oncomplete=ok;t.onerror=t.onabort=()=>no(t.error);});
   await anaEkran();toast('Etüt silindi.');
 });
@@ -843,7 +862,7 @@ $('ileriBtn').onclick = () => {
   const n = SEKME.findIndex(s => s[0] === sekme);
   if (n < 3) sekmeAc(SEKME[n + 1][0]); else kaydet();
 };
-for (const a of ['afetTarihi', 'etutTarihi']) $(a).onchange = ev => { e[a] = ev.target.value; taslakYaz(); };
+for (const a of ['dilekceTarihi', 'etutTarihi']) $(a).onchange = ev => { e[a] = ev.target.value; taslakYaz(); };
 $('tcInput').oninput = ev => { ev.target.value = ev.target.value.replace(/\D/g, ''); cizTc(); };
 $('adInput').onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); $('tcInput').focus(); } };
 $('kisiForm').onsubmit = ev => {
@@ -863,7 +882,7 @@ $('restoreBtn').onclick = () => $('restoreInput').click();
 $('restoreInput').onchange = async ev => { const f = ev.target.files[0]; ev.target.value = ''; if (f) await yedektenAl(f); };
 const haritaSec = () => {
   const n = e.konum && [e.konum.boylam, e.konum.enlem];
-  AMB.ac({ nokta: n, saha:()=>e,onAyar:sahaOnizle,sec: (lon, lat) => { gpsDur(); konumYaz(lat, lon, 0, true); } });
+  AMB.ac({ nokta: n, saha:()=>e, sec: (lon, lat) => { gpsDur(); konumYaz(lat, lon, 0, true, 'harita'); } });
 };
 $('pickBtn').onclick = $('ambResult').onclick = haritaSec;
 $('ambBtn').onclick = () => AMB.ac({});
@@ -940,9 +959,12 @@ void ekranIste();
   ag();
   try { db = await dbAc(); } catch (x) { console.error(x); $('countSub').textContent = 'Bu tarayıcı kayıt tutmaya izin vermiyor. Gizli sekmede olabilirsin.'; $('newBtn').disabled = true; return; }
   navigator.storage?.persist?.();
-  parselKatmani=await islem('ayarlar','readonly',s=>s.get('parsel')).catch(()=>null);katmanDurum();
   await liste();
   // Yeni sürüm inince ana ekrandayken kendini yeniler; form açıkken beklemede kalır.
   if (navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (!e) location.reload(); });
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(x => console.warn('Çevrimdışı kurulum yapılamadı:', x));
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('./sw.js').catch(x => console.warn('Çevrimdışı kurulum yapılamadı:', x));
+    // Dilekçe okuma dosyaları (8 MB) uygulama açıldıktan sonra arkada iner.
+    navigator.serviceWorker.ready.then(r => r.active?.postMessage('okuma-indir'));
+  }
 })();

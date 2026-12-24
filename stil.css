@@ -126,10 +126,6 @@ dialog{border:0;color:inherit}dialog::backdrop{background:#0b1f18aa}
 .ilce-ozet{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
 .ilce-ozet .chip{min-height:40px;font-size:13px;padding:6px 9px}
 .grup-baslik{font-size:17px;color:var(--brand);margin:16px 2px 4px}
-.parsel-katman{margin-top:10px}.parsel-katman .hint{overflow-wrap:anywhere}
-#parselAdaylar .btn{margin-top:6px;text-align:left;white-space:normal}
-#parselStatus{overflow-wrap:anywhere}
-#alanControls{flex-wrap:wrap}
 #haritaOnizleme .harita-resim{display:block;max-width:100%;max-height:240px;object-fit:contain;margin:12px auto}
 .tc-opsiyon{display:flex;gap:9px;align-items:center;font-weight:500}
 .tc-opsiyon input{width:20px;height:20px;flex:none}
@@ -147,11 +143,6 @@ dialog{border:0;color:inherit}dialog::backdrop{background:#0b1f18aa}
 .map-layer-panel label{display:block;font-size:13px;font-weight:600;margin-top:8px}.map-layer-panel select,.map-layer-panel input{width:100%}
 .map-layer-panel .hint{font-size:12px;margin:6px 0}
 
-.bina-yon{display:flex;gap:12px;align-items:center;margin:5px 0 0;}
-.bina-yon-cizim{width:76px;min-width:76px;flex:0 0 76px;}
-.bina-yon-cizim svg{display:block;width:100%;height:auto;}
-.bina-yon .chips{margin:0;flex:1;}
-
 /* Ekran uyanıklığı kontrolü bütün sekmelerde erişilebilir. */
 .topbar-status{display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:54%;text-align:right}
 .ekran-acik{background:#ffffff18;color:inherit;font:inherit;font-size:12px;cursor:pointer;min-height:30px;white-space:normal}
@@ -160,11 +151,21 @@ dialog{border:0;color:inherit}dialog::backdrop{background:#0b1f18aa}
 .ekran-durum:empty{display:none}
 
 #mapSahaSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.saha-uydu{position:relative;aspect-ratio:640/400;overflow:hidden;border-radius:10px;background:#e0e8e4;margin:8px 0}
-.saha-uydu img,.saha-uydu svg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
-.saha-uydu svg{pointer-events:none}
-.saha-kuzey{position:absolute;top:5px;right:5px;background:white;border-radius:5px;padding:4px;font-size:12px;font-weight:700}
 details summary{cursor:pointer;font-weight:600;margin:12px 0}
 
-.saha-uydu #sahaUyduTiles{position:absolute;inset:0;overflow:hidden}
-.saha-uydu #sahaUyduTiles img{position:absolute;inset:auto;max-width:none;max-height:none;object-fit:fill}
+/* Kuşbakışı yön seçimi: ev ortada, alt kenar binanın önü. */
+.yon-izgara{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:330px;margin:6px auto 8px}
+.yon-izgara button{min-height:52px;border:1px solid #bccac3;border-radius:10px;background:#fff;padding:4px;font-size:14px;font-weight:600}
+.yon-izgara button[aria-pressed=true]{background:var(--danger);border-color:var(--danger);color:#fff}
+.yon-izgara svg{display:block;width:52px;height:52px;margin:auto}
+.yon-yok{display:block;margin:0 auto 6px}
+.kutu-detay{border-top:1px solid var(--line);margin-top:14px}
+#elleKonum{margin-top:10px}#elleKonum .btn{margin-top:8px}
+#dilekceBilgi .chips{margin:4px 0 10px}#dilekceBilgi img{display:block;width:100%;border:1px solid var(--line);border-radius:8px}
+#dilekceDurum:empty{display:none}
+.cizim-araclar{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px 4px}
+.cizim-ipucu{padding:0 12px;margin:4px 0 8px}
+.cizim-alan{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:0 8px;background:#dfe6e2}
+.cizim-alan canvas{max-width:100%;max-height:100%;touch-action:none;-webkit-user-select:none;user-select:none}
+.btn.wide+.btn.wide{margin-top:8px}
+.filebtn{text-align:center}

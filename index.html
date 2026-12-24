@@ -13,7 +13,7 @@
 </head>
 <body>
 <header class="topbar">
-  <div><strong>Etüt Notları</strong><small>Rize AFAD saha kaydı, sürüm 0.5.6</small></div>
+  <div><strong>Etüt Notları</strong><small>Rize AFAD saha kaydı, sürüm 0.6.0</small></div>
   <div class="topbar-status">
     <span id="netBadge" class="badge">Hazırlanıyor</span>
     <button type="button" id="ekranAcikBtn" class="badge ekran-acik" aria-pressed="true" aria-label="Ekranı açık tut" aria-describedby="ekranAcikDurum">Ekran: hazırlanıyor</button>
@@ -37,12 +37,7 @@
     <label for="ilceFiltre">İlçeye göre etütler</label>
     <select id="ilceFiltre" aria-label="İlçeye göre filtrele"></select>
     <div id="ilceOzet" class="ilce-ozet"></div>
-    <input id="searchInput" class="search" type="search" placeholder="İsim, TC, köy veya ada/parsel ara" aria-label="Kayıtlarda ara">
-    <div class="card form-card parsel-katman">
-      <div class="row"><b>Ada/parsel katmanı</b><button class="btn secondary small" id="parselImportBtn" type="button">Katman yükle</button></div>
-      <p id="parselLayerStatus" class="hint"></p>
-      <input id="parselInput" type="file" accept=".geojson,.json,application/geo+json,application/json" hidden>
-    </div>
+    <input id="searchInput" class="search" type="search" placeholder="İsim, TC veya köy ara" aria-label="Kayıtlarda ara">
     <div id="recordList" class="record-list"></div>
     <p id="emptyState" class="empty">Sahaya vardığında “Yeni etüt”e bas. Konum ve AMB sonucu kendiliğinden gelir.</p>
   </section>
@@ -67,9 +62,15 @@
       <div id="afetChips" class="chips top" role="group" aria-label="Afet türü"></div>
     </div>
     <div class="card form-card">
-      <h3>Tarihler</h3>
+      <h3>Dilekçe ve tarihler</h3>
+      <div class="photo-buttons">
+        <label class="btn secondary filebtn">Dilekçeyi çek<input id="dilekceKamera" type="file" accept="image/*" capture="environment"></label>
+        <label class="btn secondary filebtn">Dilekçe yükle<input id="dilekceDosya" type="file" accept="image/*,application/pdf,.pdf"></label>
+      </div>
+      <p id="dilekceDurum" class="status" role="status"></p>
+      <div id="dilekceBilgi"></div>
       <div class="iki">
-        <div><label for="afetTarihi">Afet tarihi</label><input id="afetTarihi" type="date"></div>
+        <div><label for="dilekceTarihi">Dilekçe tarihi</label><input id="dilekceTarihi" type="date"></div>
         <div><label for="etutTarihi">Etüt tarihi</label><input id="etutTarihi" type="date"></div>
       </div>
     </div>
@@ -92,33 +93,26 @@
       <button type="button" id="ambResult" class="amb-result"></button>
       <p id="gpsStatus" class="status" role="status"></p>
       <button type="button" class="btn secondary wide" id="pickBtn">Haritada göster / noktayı düzelt</button>
+      <button type="button" class="btn secondary wide" id="elleBtn" aria-expanded="false" aria-controls="elleKonum">Konumu elle gir</button>
+      <form id="elleKonum" hidden>
+        <div class="iki">
+          <div><label for="enlemInput">Enlem</label><input id="enlemInput" inputmode="decimal" autocomplete="off" placeholder="41,012345"></div>
+          <div><label for="boylamInput">Boylam</label><input id="boylamInput" inputmode="decimal" autocomplete="off" placeholder="40,712345"></div>
+        </div>
+        <p id="elleHata" class="hint" role="status">Google Haritalar'dan kopyaladığın koordinatı Enlem kutusuna yapıştırabilirsin.</p>
+        <button type="submit" class="btn primary wide">Bu konumu kullan</button>
+      </form>
       <p id="ambKaynakStatus" class="hint"></p>
     </div>
     <div class="card form-card">
-      <div class="row"><h3>Ada / Parsel</h3><button type="button" class="btn secondary small" id="parselSorguBtn">Katmandan sorgula</button></div>
-      <p id="parselStatus" class="status" role="status"></p>
-      <div id="parselAdaylar"></div>
-      <div class="iki"><div><label for="adaInput">Ada</label><input id="adaInput" inputmode="numeric" placeholder="Ada no"></div><div><label for="parselNoInput">Parsel</label><input id="parselNoInput" inputmode="numeric" placeholder="Parsel no"></div></div>
-      <button type="button" class="btn secondary wide" id="parselElleBtn">Doğrulanan ada/parseli kaydet</button>
-      <div class="photo-buttons"><button type="button" class="btn secondary" id="koorKopyala">Koordinatı kopyala</button><button type="button" class="btn secondary" id="tkgmBtn">TKGM Parsel Sorgu ↗</button></div>
-      <p class="hint">Yetkili WGS84 GeoJSON katmanıyla çevrimdışı eşleşir. TKGM/kurum kaydından sınır ve GPS doğruluğunu kontrol edin.</p>
-    </div>
-
-    <div class="card form-card">
-      <h3>Otomatik uydu görüntüsü</h3>
-      <div id="sahaUyduOnizleme" class="saha-uydu" hidden><div id="sahaUyduTiles"></div><img id="sahaUyduImg" alt="Konumun uydu görüntüsü"><svg id="sahaUyduSvg" viewBox="0 0 640 400" aria-hidden="true"></svg><div class="saha-kuzey">↑ K</div></div>
-      <p id="sahaUyduDurum" class="hint" role="status">Konum bekleniyor.</p>
-      <p id="sahaUyduAtif" class="hint"></p><a id="sahaLogo" href="https://www.maptiler.com/" hidden target="_blank" rel="noopener"><img alt="MapTiler" style="width:75px;height:auto"></a>
-      <div class="photo-buttons"><button type="button" class="btn secondary" id="sahaUyduAc">Uydu haritasını aç</button><button type="button" class="btn secondary" id="sahaGoogleAc">Google Maps'te uydu ↗</button></div>
-      <p class="hint">Numaralar bina noktalarıdır. Kırmızı işaret yalnız bildirilen afet tarafını gösterir; ölçülmüş heyelan sınırı değildir. Binalar bölümünde her konutun yerini doğrula; sağ/sol seçerken senin baktığın pusula yönü kaydedilir.</p>
-      <details><summary>İsteğe bağlı ek görüntü</summary>
-      <label for="haritaKaynak">Uydu/ortofoto görsel kaynağı (isteğe bağlı)</label><input id="haritaKaynak" placeholder="Örn. kurum ortofotosu / Google Earth Pro">
-      <label for="haritaTarih">Görüntü tarihi / bilgisi</label><input id="haritaTarih" placeholder="Görüntü tarihi, varsa">
-      <label class="btn secondary filebtn">Görüntü ekle<input type="file" id="haritaInput" accept="image/jpeg,image/png"></label>
+      <h3>Olayı görüntüde çiz</h3>
+      <div class="photo-buttons">
+        <button type="button" class="btn secondary" id="googleAc">1. Google Maps'i aç ↗</button>
+        <label class="btn secondary filebtn">2. Görüntüyü ekle<input type="file" id="haritaInput" accept="image/jpeg,image/png"></label>
+      </div>
       <div id="haritaOnizleme"></div>
-      <p class="hint">Kullanımına yetkiniz olan, atfı korunmuş görüntüyü ekleyin.</p></details>
+      <p id="haritaIpucu" class="hint">Google Maps'te ekran görüntüsü al, buraya ekle ve olay alanını parmağınla çiz. Çizim Word raporuna girer.</p>
     </div>
-
     </div>
 
     <div id="bolum-bina" role="tabpanel" aria-labelledby="tab-bina">
@@ -182,6 +176,14 @@
   <div class="row"><button type="button" class="btn secondary" data-close>Vazgeç</button><button type="button" class="btn danger" id="confirmOk">Sil</button></div>
 </dialog>
 
+<dialog id="cizimDialog" class="map-dialog" aria-label="Olayı görüntüde çiz">
+  <div class="map-head"><strong>Olayı çiz</strong><button type="button" class="btn onbrand" data-close>Vazgeç</button></div>
+  <div class="cizim-araclar"><button type="button" class="chip" id="cizim-alan" aria-pressed="true">Alan çiz</button><button type="button" class="chip" id="cizim-ok" aria-pressed="false">Yön oku</button><button type="button" class="btn ghost small" id="cizimGeri">Geri al</button><button type="button" class="btn ghost small" id="cizimSil">Temizle</button></div>
+  <p id="cizimIpucu" class="hint cizim-ipucu"></p>
+  <div class="cizim-alan"><canvas id="cizimTuval" aria-label="Çizim alanı"></canvas></div>
+  <div class="map-foot"><button type="button" class="btn primary" id="cizimBitti">Bitti</button></div>
+</dialog>
+
 <dialog id="mapDialog" class="map-dialog" aria-label="AMB haritası">
   <div class="map-head"><strong id="mapTitle">AMB haritası</strong><button type="button" class="btn onbrand" data-close>Kapat</button></div>
   <div id="mapStatus" class="amb-result"></div>
@@ -213,7 +215,8 @@
 <script src="./saha-harita.js"></script>
 <script src="./rapor.js"></script>
 <script src="./amb.js"></script>
-<script src="./parsel.js"></script>
+<script src="./dilekce.js"></script>
+<script src="./cizim.js"></script>
 <script src="./uygulama.js"></script>
 </body>
 </html>

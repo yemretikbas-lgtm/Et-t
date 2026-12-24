@@ -6,14 +6,17 @@ const SAHA = (() => {
  const valid=q=>q&&Number.isFinite(q.enlem)&&Math.abs(q.enlem)<=85.05112878&&Number.isFinite(q.boylam)&&Math.abs(q.boylam)<=180;
  const nokta=q=>valid(q)?{enlem:q.enlem,boylam:q.boylam}:null;
  const bakis=v=>typeof v==='number'&&Number.isFinite(v)?((v%360)+360)%360:null;
- const azimut=(y,on)=>{
-   const a=bakis(on);const offsets={'Önünde':0,'Arkasında':180,'Sağında':90,'Solunda':-90};
-   return a===null||!Object.prototype.hasOwnProperty.call(offsets,y)?null:(a+offsets[y]+360)%360;
+// Yeni kural (2): ekip binanın önünde durup binaya bakar; arkası baktığı yöndür. Eski kayıtlar kendi kuralıyla kalır.
+ const ACI2={'Arkasında':0,'Sağ arkasında':45,'Sağında':90,'Sağ önünde':135,'Önünde':180,'Sol önünde':225,'Solunda':270,'Sol arkasında':315};
+ const ACI1={'Önünde':0,'Sağ önünde':45,'Sağında':90,'Sağ arkasında':135,'Arkasında':180,'Sol arkasında':225,'Solunda':270,'Sol önünde':315};
+ const azimut=(y,on,kural)=>{
+   const a=bakis(on),t=kural===2?ACI2:ACI1;
+   return a===null||!Object.prototype.hasOwnProperty.call(t,y)?null:(a+t[y])%360;
  };
  const binalar=k=>(k?.binalar||[]).map((b,i)=>{
    const kesin=nokta(b.haritaKonum);
    const q=kesin||(k.binalar.length===1?nokta(k.konum):null);
-   return {i:i+1,q,kesin:!!kesin,yon:b.olayYon||'',bakis:bakis(b.bakisYon),a:azimut(b.olayYon,b.bakisYon)};
+   return {i:i+1,q,kesin:!!kesin,yon:b.olayYon||'',bakis:bakis(b.bakisYon),a:azimut(b.olayYon,b.bakisYon,b.bakisKural)};
  });
  const merc=q=>[S*q.boylam/180,S*Math.log(Math.tan(Math.PI/4+q.enlem*Math.PI/360))/Math.PI];
  function cerceve(k){
@@ -37,21 +40,7 @@ const SAHA = (() => {
  }
  function url(a,f){
    if(a?.provider==='wms')return wmsUrl(a,f);
-   if(a?.provider==='maptiler')return 'https://api.maptiler.com/maps/hybrid-v4/static/'+f.lon+','+f.lat+','+f.z+'/'+W+'x'+H+'.png?key='+encodeURIComponent(a.key);
    return '';
- }
- // Only coordinate and map key go to imagery providers. Labels and hazard symbols generated locally.
- function tilePlan(a,f){
-   if(a?.provider!=='maptiler')return [];
-   const z=Math.max(0,Math.min(19,Math.floor(f.z+1+1e-9))),n=2**z,tile=2*S/n;
-   const [west,south,east,north]=f.bbox, result=[];
-   for(let y=Math.floor((S-north)/tile);y<Math.ceil((S-south)/tile);y++)for(let x=Math.floor((west+S)/tile);x<Math.ceil((east+S)/tile);x++){
-     if(y<0||y>=n)continue;
-     const xx=((x%n)+n)%n;
-     result.push({src:'https://api.maptiler.com/maps/hybrid-v4/256/'+z+'/'+xx+'/'+y+'.png?key='+encodeURIComponent(a.key),
-       left:(-S+x*tile-west)/(east-west)*100,top:(north-(S-y*tile))/(north-south)*100,width:tile/(east-west)*100,height:tile/(north-south)*100});
-   }
-   return result;
  }
  function symbols(bs,project){
    let svg='';
@@ -63,7 +52,6 @@ const SAHA = (() => {
      svg+='<rect x="-10" y="-10" width="20" height="20" rx="3" fill="'+(b.kesin?'#136c52':'#797979')+'" stroke="#fff" stroke-width="2" '+(!b.kesin?'stroke-dasharray="3 2"':'')+'/><text y="4" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">'+b.i+'</text></g>';
    }return svg;
  }
- function svg(f){return symbols(f.bs,q=>xy(q,f));}
  function googleUrl(q){return valid(q)?'https://www.google.com/maps/@?api=1&map_action=map&center='+encodeURIComponent(q.enlem+','+q.boylam)+'&zoom=18&basemap=satellite':'';}
  async function raporGorsel(k,a){
    if(a?.provider!=='wms'||a.exportAllowed!==true)return null;
@@ -87,5 +75,5 @@ const SAHA = (() => {
    return blob;
  }
  async function kroki(k){const f=cerceve(k);return f&&f.bs.some(b=>b.q)?cizim(f,null,'Saha kaydı (WGS84); sembolik işaretler') : null;}
- return {YONLER,valid,nokta,bakis,azimut,binalar,cerceve,xy,url,tilePlan,svg,symbols,googleUrl,raporGorsel,kroki};
+ return {YONLER,valid,nokta,bakis,azimut,binalar,cerceve,xy,symbols,googleUrl,raporGorsel,kroki};
 })();
