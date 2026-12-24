@@ -13,7 +13,7 @@
 </head>
 <body>
 <header class="topbar">
-  <div><strong>Etüt Notları</strong><small>Rize AFAD saha kaydı, sürüm 0.5.2</small></div>
+  <div><strong>Etüt Notları</strong><small>Rize AFAD saha kaydı, sürüm 0.5.3</small></div>
   <span id="netBadge" class="badge">Hazırlanıyor</span>
 </header>
 
@@ -181,9 +181,22 @@
   <div class="map-head"><strong id="mapTitle">AMB haritası</strong><button type="button" class="btn onbrand" data-close>Kapat</button></div>
   <div id="mapStatus" class="amb-result"></div>
   <div id="mapWrap" class="map-wrap">
-    <div id="mapTiles"></div><svg id="mapSvg" aria-hidden="true"></svg><div class="cross" aria-hidden="true"></div>
+    <div id="mapTiles"></div><svg id="mapSvg" aria-hidden="true"></svg><svg id="mapGpsSvg" aria-hidden="true"></svg><div class="cross" aria-hidden="true"></div>
     <div class="map-zoom"><button type="button" id="zoomIn" aria-label="Yakınlaştır">＋</button><button type="button" id="zoomOut" aria-label="Uzaklaştır">−</button></div>
-    <a class="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
+    <div class="map-tools"><button type="button" id="mapLayer" aria-pressed="false">Uydu</button><button type="button" id="mapLayerAyar">Altlık ayarı</button><button type="button" id="mapCompass">Yönü aç</button></div>
+    <div class="map-north" aria-label="Harita kuzeye bakıyor">↑ K</div>
+    <div id="mapTileStatus" class="map-tile-status" role="status"></div>
+    <div id="mapPositionStatus" class="map-position-status" role="status"></div>
+    <a id="mapTilerLogo" class="map-logo" href="https://www.maptiler.com/" target="_blank" rel="noopener" hidden><img alt="MapTiler"></a>
+    <div class="map-credit" id="mapCredit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div>
+  </div>
+  <div id="mapLayerPanel" class="map-layer-panel" hidden>
+    <strong>Uydu / ortofoto altlığı</strong>
+    <label for="mapProvider">Görüntü kaynağı</label><select id="mapProvider"><option value="maptiler">MapTiler gerçek uydu görüntüsü</option><option value="wms">Kurumun yetkili ortofoto WMS servisi</option></select>
+    <div id="mapTilerSettings"><label for="mapKey">MapTiler web API anahtarı</label><input id="mapKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="API anahtarını gir"><p class="hint"><a href="https://cloud.maptiler.com/" target="_blank" rel="noopener">MapTiler hesabı ve anahtar</a> · Kurum kullanımına uygun yetki/plan gerekir.</p></div>
+    <div id="mapWmsSettings" hidden><label for="mapWmsUrl">HTTPS WMS servis adresi</label><input id="mapWmsUrl" type="url" autocomplete="off" placeholder="https://…/wms"><label for="mapWmsLayer">Katman adı (WMS 1.1.1 / EPSG:3857)</label><input id="mapWmsLayer" placeholder="Katman adı"><label for="mapWmsCredit">Görüntü kaynağı / atıf</label><input id="mapWmsCredit" placeholder="Kurum ve ortofoto katmanı"></div>
+    <p class="hint">Ayar yalnız bu cihazda saklanır. Yetkili servis kullanın. Harita görüntü istekleri internet gerektirir; saha notları ve fotoğraflar servise gönderilmez.</p>
+    <div class="row"><button id="mapLayerCancel" type="button" class="btn secondary small">Kapat</button><button id="mapLayerSave" type="button" class="btn primary small">Kaydet ve uyduyu aç</button></div><p id="mapLayerError" class="hint bad" role="status"></p>
   </div>
   <div class="map-foot" id="alanControls" hidden><button class="btn secondary" type="button" id="alanUndo">Geri</button><button class="btn secondary" type="button" id="alanClear">Temizle</button><button class="btn primary" type="button" id="alanAdd">Köşe ekle</button><button class="btn primary" type="button" id="alanSave">Sınırı kaydet</button></div>
   <div class="map-foot"><button type="button" class="btn secondary" id="mapGps">Konumuma git</button><button type="button" class="btn primary" id="mapUse">Bu noktayı kullan</button></div>

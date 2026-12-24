@@ -1,6 +1,6 @@
 // Dosyalardan biri değişince SURUM artırılmalı; telefonlar yeni sürümü o zaman indirir.
 const ONEK = 'etut-notlari-';
-const SURUM = ONEK + 'v0.5.2';
+const SURUM = ONEK + 'v0.5.3';
 const DOSYALAR = ['./', './index.html', './stil.css', './koyler.js', './ekip.js', './amb-verisi.js', './rapor.js', './amb.js', './parsel.js', './uygulama.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => e.waitUntil(

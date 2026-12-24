@@ -341,7 +341,7 @@ function cizAlan(){
 $('alanBtn').onclick=()=>{
   if(!e?.konum)return toast('Önce etüt konumu alın.');
   const k=e, q=[k.konum.boylam,k.konum.enlem];
-  AMB.ac({nokta:q,konum:q,alan:k.alanSiniri||[],onAlan:p=>{if(e!==k)return;k.alanSiniri=p;cizAlan();taslakYaz();}});
+  AMB.ac({nokta:q,alan:k.alanSiniri||[],onAlan:p=>{if(e!==k)return;k.alanSiniri=p;cizAlan();taslakYaz();}});
 };
 function indir(blob,ad){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=ad;a.click();setTimeout(()=>URL.revokeObjectURL(u),60000);}
 function raporAd(k,uzanti){return 'Etut_'+(k.ilce||'Rize').replace(/[^a-zA-Z0-9ğüşıöçĞÜŞİÖÇ_-]/g,'_')+'_'+(k.etutTarihi||gun())+'_'+k.id.slice(0,8)+'.'+uzanti;}
@@ -708,15 +708,10 @@ $('restoreBtn').onclick = () => $('restoreInput').click();
 $('restoreInput').onchange = async ev => { const f = ev.target.files[0]; ev.target.value = ''; if (f) await yedektenAl(f); };
 const haritaSec = () => {
   const n = e.konum && [e.konum.boylam, e.konum.enlem];
-  AMB.ac({ nokta: n, konum: n && !e.konum.elle ? n : null, sec: (lon, lat) => { gpsDur(); konumYaz(lat, lon, 0, true); } });
+  AMB.ac({ nokta: n, sec: (lon, lat) => { gpsDur(); konumYaz(lat, lon, 0, true); } });
 };
 $('pickBtn').onclick = $('ambResult').onclick = haritaSec;
-$('ambBtn').onclick = () => { AMB.ac({}); haritaGps(); };
-$('mapGps').onclick = haritaGps;
-function haritaGps() {
-  if (!isSecureContext || !navigator.geolocation) return toast('GPS için uygulama https adresinden açılmalı.');
-  navigator.geolocation.getCurrentPosition(p => { if ($('mapDialog').open) AMB.git(p.coords.longitude, p.coords.latitude); }, x => toast(gpsHata(x)), { enableHighAccuracy: true, timeout: 20000 });
-}
+$('ambBtn').onclick = () => AMB.ac({});
 const ag = () => { $('netBadge').textContent = navigator.onLine ? 'Çevrimiçi' : 'Çevrimdışı'; };
 addEventListener('online', ag); addEventListener('offline', ag);
 

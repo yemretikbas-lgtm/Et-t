@@ -1,4 +1,4 @@
-ETÜT NOTLARI v0.5.2 - KURULUM / GÜNCELLEME
+ETÜT NOTLARI v0.5.3 - KURULUM / GÜNCELLEME
 
 1. MEVCUT TELEFONDA önce "Yedekle" ile yedeği güvenli konuma alın.
 2. Mevcut GitHub Pages deposunun ana dizinindeki dosyaları bu ZIP'ten çıkan dosyalarla güncelleyin. ZIP'in kendisini yüklemeyin. Başka bir depo/adres kullanırsanız tarayıcının yerel kayıtları otomatik taşınmaz; yedekten almanız gerekir.
@@ -24,3 +24,9 @@ WORD RAPORU / AFET SINIRI:
 - Rapor, KML ve çizimler çevrimdışı hazırlanır. Gerçek saha belgelerini yetkisiz platformlara yüklemeyin. Rapor taslağı sorumlu mühendis tarafından kontrol edilmeden imzalanmamalıdır.
 
 MİKROFON: Durdurup yeniden başlatıldığında önceki not korunur; yeni konuşma metnin sonuna eklenir. Not alanında uygulamaya ait karakter sınırı yoktur. Telefonun depolama alanı ve tarayıcının konuşma tanıma servisi kendi sınırlamalarına tabidir.
+
+UYDU ALTIĞI / PUSULA (v0.5.3):
+- Harita > Altlık ayarı: gerçek uydu/aero görüntüsü için kurum kullanımına yetkili MapTiler hesabının web API anahtarını ya da kurumun yetkili HTTPS WMS 1.1.1 EPSG:3857 ortofoto servisini ve katman adını gir. Anahtar bu cihazda tutulur; GitHub'a yüklenmez. MapTiler, bölgeye göre değişen çözünürlük ve çekim tarihine sahip gerçek görüntüler sunar: https://docs.maptiler.com/schema-raster/satellite/ . Kullanım koşulları: https://www.maptiler.com/terms/cloud/ .
+- Ayar yapıldıktan sonra her açılışta uydu varsayılan olur. Yol düğmesiyle eski altlığa geçebilirsiniz. Görüntü sunucusu bağlantısı ve izinleri yoksa bu durum açıkça belirtilir. Yetkili anahtar olmadan uydu görüntüsü yüklenmez.
+- Harita açıkken mavi nokta gerçek canlı GPS konumunu gösterir; kayıtlı etüt noktasıyla karıştırılmaz. Konumuma git düğmesi ortalar. iPhone'da Yönü aç düğmesine dokunun ve hareket/yön iznini verin. Telefonun pusulası destekliyorsa mavi noktanın ucundaki ok cihazın baktığı yönü gösterir. Sensör yoksa veya yanlışsa ok gösterilmez; pusulayı düz tutun, manyetik metalden uzaklaşın. GPS veya pusula izni verilmezse elle seçim yine çalışır.
+- Pusula ve GPS yalnız harita açıkken takip edilir; yön bilgisi etüt kaydına yazılmaz. Uydu görüntüsü canlı kamera yayını değildir; çekim tarihi ve çözünürlük değişir. Harita görüntüleri rapora otomatik kopyalanmaz.
