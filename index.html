@@ -13,7 +13,7 @@
 </head>
 <body>
 <header class="topbar">
-  <div><strong>Etüt Notları</strong><small>Rize AFAD saha kaydı, sürüm 0.7.0</small></div>
+  <div><strong>Etüt Notları</strong><small>Rize AFAD saha kaydı, sürüm 0.8.1</small></div>
   <div class="topbar-status">
     <span id="netBadge" class="badge">Hazırlanıyor</span>
     <button type="button" id="ekranAcikBtn" class="badge ekran-acik" aria-pressed="true" aria-label="Ekranı açık tut" aria-describedby="ekranAcikDurum">Ekran: hazırlanıyor</button>
@@ -132,9 +132,15 @@
 
     <div id="bolum-not" role="tabpanel" aria-labelledby="tab-not">
     <div class="card form-card">
-      <div class="row"><h3><label for="notInput">Saha notları ve değerlendirme</label></h3><button type="button" class="btn secondary small mic" id="micBtn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Konuşarak yaz</button></div>
+      <div class="row"><h3><label for="notInput">Saha notları ve değerlendirme</label></h3><button type="button" class="btn secondary small mic" data-mic="notInput"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Konuşarak yaz</button></div>
       <textarea id="notInput" rows="8" placeholder="Saha gözlemleri, değerlendirme ve öneriler — yaz ya da konuş"></textarea>
-      <p id="micStatus" class="hint" role="status">Konuşarak yazmak için klavyedeki mikrofon tuşuna dokun.</p>
+      <p class="hint" role="status">Konuşarak yazmak için klavyedeki mikrofon tuşuna dokun.</p>
+    </div>
+
+    <div class="card form-card">
+      <div class="row"><h3><label for="ekNotInput">Ek notlar</label></h3><button type="button" class="btn secondary small mic" data-mic="ekNotInput"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Konuşarak yaz</button></div>
+      <textarea id="ekNotInput" rows="5" placeholder="Eklemek istediğin diğer bilgiler — yaz ya da konuş"></textarea>
+      <p class="hint" role="status">Konuşarak yazmak için klavyedeki mikrofon tuşuna dokun.</p>
     </div>
 
     <div class="card form-card">
@@ -173,6 +179,21 @@
     <p id="tcHint" class="hint"></p>
     <div class="row"><button type="button" class="btn danger" id="kisiSil">Sil</button><button type="button" class="btn secondary" data-close>Vazgeç</button><button type="submit" class="btn primary">Kaydet</button></div>
   </form>
+</dialog>
+
+<dialog id="yedekDialog" class="sheet" aria-labelledby="yedekBaslik">
+  <h2 id="yedekBaslik" tabindex="-1" autofocus>Yedeklenecek etütleri seç</h2>
+  <div class="sheet-head"><button type="button" class="btn secondary small" id="yedekHepsi"></button><button type="button" class="btn ghost" data-close>Kapat</button></div>
+  <div id="yedekListe" class="yedek-liste"></div>
+  <div class="yedek-alt"><button type="button" class="btn primary wide" id="yedekAl"></button></div>
+</dialog>
+
+<dialog id="dosyaDialog" class="confirm" aria-labelledby="dosyaBaslik">
+  <h2 id="dosyaBaslik" tabindex="-1" autofocus></h2>
+  <p id="dosyaNot" class="hint"></p>
+  <button type="button" class="btn primary wide" id="dosyaPaylas">Aç / paylaş</button>
+  <a class="btn secondary wide dosya-indir" id="dosyaIndir">Telefona indir</a>
+  <button type="button" class="btn ghost wide" data-close>Kapat</button>
 </dialog>
 
 <dialog id="confirmDialog" class="confirm">

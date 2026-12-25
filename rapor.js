@@ -100,7 +100,7 @@ const RAPOR = (() => {
     doc.push(p('Binalara göre afet konumu:'),table([['Bina','Afet yeri','Ekibin baktığı yön','Bina noktası (WGS84)'],...yonler],[1200,2300,2300,3838]));
     doc.push(p('3. Bina, kat ve oturanlar','Heading1'));
     bina.forEach((b,i)=>(b.katlar||[]).forEach(x=>rows.push([String(i+1),val(b.yapi),katAdi(x.no),String(x.konut??''),(x.kisiler||[]).map(t=>val(t.ad)+(opt.tc&&t.tc?' (T.C.: '+t.tc+')':'')).join('\n')||'Kişi kaydı yok'])));
-    doc.push(table(rows,[900,1700,1550,1100,4388]),p('4. Saha notları ve teknik değerlendirme','Heading1'),p(notMetni(k)||'Saha notu ve değerlendirme girilmemiş.'),p('Not: Bu metin girilen saha kayıtlarından oluşturulan düzenlenebilir taslaktır. Kaydedilmemiş ölçüm, hasar derecesi, stabilite sonucu veya idari karar varsayılmamıştır.'));
+    doc.push(table(rows,[900,1700,1550,1100,4388]),p('4. Saha notları ve teknik değerlendirme','Heading1'),p(notMetni(k)||'Saha notu ve değerlendirme girilmemiş.'),...(k.ekNot?.trim()?[p('Ek notlar','Heading2'),p(k.ekNot.trim())]:[]),p('Not: Bu metin girilen saha kayıtlarından oluşturulan düzenlenebilir taslaktır. Kaydedilmemiş ölçüm, hasar derecesi, stabilite sonucu veya idari karar varsayılmamıştır.'));
     if(k.alanSiniri?.length||k.haritaGorsel||opt.uydu){
       doc.push(p('5. Konum ve afet alanı','Heading1'));
       if(polygonGecerli(k.alanSiniri))doc.push(p('Ekip tarafından işaretlenen yaklaşık sınır: '+k.alanSiniri.length+' köşe, yaklaşık '+Math.round(alan(k.alanSiniri))+' m². Ölçülmüş kesin afet sınırı yerine geçmez.'));

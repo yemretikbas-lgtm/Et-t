@@ -1,11 +1,19 @@
-ETÜT NOTLARI v0.7.0 - KURULUM / GÜNCELLEME
+ETÜT NOTLARI v0.8.1 - KURULUM / GÜNCELLEME
 
 1. MEVCUT TELEFONDA önce "Yedekle" ile yedeği güvenli konuma alın.
 2. Mevcut GitHub Pages deposunun ana dizinindeki dosyaları bu ZIP'ten çıkan dosyalarla güncelleyin. ZIP'in kendisini yüklemeyin. Başka bir depo/adres kullanırsanız tarayıcının yerel kayıtları otomatik taşınmaz; yedekten almanız gerekir.
 3. Aynı HTTPS adresinde açın; yeni çevrimdışı sürüm indirilir. IndexedDB adı korunmuştur; eski tek taslak kendi etüt kimliğine taşınır. İlk açılışta diğer açık sekmelerin kapatılması gerekebilir.
 4. Yeni etüt kendi taslağını oluşturur. Geri ile çıkınca ayrı saklanır; Kaydet yalnızca o etüdü kaydeder. İlçe seçicisi ve ilçe özetleriyle kayıtları/taslakları filtreleyin.
 
-YENİLİKLER (v0.7.0):
+YENİLİKLER (v0.8.1):
+- Word raporu ve yedek art arda oluşturulabilir. Dosya hazır olunca açılan pencereden "Aç / paylaş" veya "Telefona indir" seçilir.
+- Başka uygulamaya geçip dönünce kopan kayıt bağlantısı kendiliğinden yenilenir.
+
+ÖNCEKİ YENİLİKLER (v0.8.0):
+- Not ve foto sekmesinde saha notunun altında mikrofonlu "Ek notlar" kutusu vardır. Doluysa Word raporunda ayrı başlıkla çıkar.
+- Yedekle düğmesi etüt listesini açar; yedeğe girecekleri tek tek veya ilçe ilçe seçin. Yedekten almak, telefondaki diğer etütleri silmez.
+
+ÖNCEKİ YENİLİKLER (v0.7.0):
 - Uydu görüntüsü kendiliğinden iner, etütle birlikte saklanır ve Word raporuna girer. Boş krokiler kaldırıldı. Görüntü ilk kez alınırken internet gerekir.
 - Kaynak Esri World Imagery'dir. Esri koşulları, görüntünün raporda kullanılması için kurumun ArcGIS lisansı/aboneliği olmasını ister; kurumunuzda bulunduğunu harita ekibine doğrulatın. Lisans yoksa Altlık ayarı'ndan kurumun kendi WMS ortofotosunu tanımlayıp raporda kullanım iznini işaretleyin ya da Google Maps ekran görüntüsü ekleyin.
 - Binalar sekmesinde binanın önünde durup telefonun üst kenarını binaya doğrultun ve afetin yerine dokunun. Durduğunuz yer ve baktığınız yön kendiliğinden kaydedilip görüntüye çizilir. iPhone ilk açılışta hareket ve yön izni sorar; izin verin.

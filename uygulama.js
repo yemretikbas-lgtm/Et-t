@@ -26,11 +26,23 @@ const dbAc = () => new Promise((ok, no) => {
   r.onblocked=()=>{ $('countSub').textContent='Uygulamanın diğer açık sekmelerini kapatıp yeniden deneyin.'; };
   r.onerror = () => no(r.error);
 });
-const islem = (depo, mod, f) => new Promise((ok, no) => {
-  const t = db.transaction(depo, mod), r = f(t.objectStore(depo));
+const sureli = (p, ms, ad) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(Error(ad + ': süre doldu')), ms); })]).finally(() => clearTimeout(t)); };
+const islemBir = (depo, mod, f) => new Promise((ok, no) => {
+  const t = db.transaction(depo, mod), r = f(Array.isArray(depo) ? t : t.objectStore(depo));
   t.oncomplete = () => ok(r?.result);
-  t.onerror = t.onabort = () => no(t.error);
+  t.onerror = t.onabort = () => no(t.error || Error('Kayıt işlemi kesildi'));
 });
+// iPhone, başka uygulamaya geçilince kayıt bağlantısını koparabilir; o zaman bağlantı yenilenip bir kez daha denenir.
+async function islem(depo, mod, f) {
+  const once = db;
+  try { return await sureli(islemBir(depo, mod, f), 15000, 'Kayıt'); }
+  catch (x) {
+    if (x?.name === 'QuotaExceededError') throw x;
+    console.warn('Kayıt bağlantısı yenileniyor', x);
+    if (db === once) { const yeni = await sureli(dbAc(), 8000, 'Bağlantı'); try { once.close(); } catch { /* zaten kapalı */ } db = yeni; }
+    return sureli(islemBir(depo, mod, f), 15000, 'Kayıt');
+  }
+}
 const hepsi = async () => (await islem('etutler', 'readonly', s => s.getAll())).map(yukselt);
 const taslaklar = async () => (await islem('taslak','readonly',s=>s.getAll())).filter(t=>t?.etut?.id).map(t=>({...t,etut:yukselt(t.etut)}));
 const hafiza = {
@@ -51,7 +63,7 @@ const yeniEtut = () => ({
   id: crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`, olusturma: new Date().toISOString(),
   afet: '', dilekceTarihi: '', dilekce: null, etutTarihi: gun(), ekip: hafiza.al('ekip', []).filter(a => EKIP_AD.includes(a)),
   konum: null, amb: null, ambKaynak: null, ilce: hafiza.al('ilce', ''), koy: '',
-  binalar: [yeniBina()], not: '', alanSiniri:[], haritaGorsel:null, fotolar: []
+  binalar: [yeniBina()], not: '', ekNot: '', alanSiniri:[], haritaGorsel:null, fotolar: []
 });
 const EKIP_AD = window.EKIP.flatMap(g => g.kisiler);
 // 0.2.0 ve öncesinde tek kişi vardı ve bina yalnızca konut sayısı tutuyordu.
@@ -65,7 +77,7 @@ function yukselt(k) {
     k.binalar = k.binalar.map((b, i) => ({ yapi: b.yapi, katlar: [{ no: 0, konut: b.konut, kisiler: i === 0 && (k.ad || k.tc) ? [{ ad: k.ad || '', tc: k.tc || '' }] : [] }] }));
     delete k.ad; delete k.tc;
   }
-  k.afet ??= ''; k.dilekceTarihi ??= ''; k.dilekce ??= null; k.etutTarihi ??= gun(new Date(k.olusturma)); k.ekip ??= []; k.not ??= '';
+  k.afet ??= ''; k.dilekceTarihi ??= ''; k.dilekce ??= null; k.etutTarihi ??= gun(new Date(k.olusturma)); k.ekip ??= []; k.not ??= ''; k.ekNot ??= '';
   // 0.4.0 ada ve parseli ayrı iki yazı olarak tutuyordu.
   if (typeof k.ada === 'string' || typeof k.parsel === 'string') {
     const ada = k.ada || '', parsel = typeof k.parsel === 'string' ? k.parsel : '';
@@ -114,7 +126,7 @@ const eksikler = k => eksikListe(k).map(x => x[1]);
 
 let taslakT = 0, taslakIlk = 0, taslakKuyruk = Promise.resolve(), ilkHal = null;
 // Kullanıcının girdikleri; kendiliğinden gelen GPS konumu sayılmaz.
-const imza = k => JSON.stringify([k.afet, k.dilekceTarihi, !!k.dilekce, k.etutTarihi, k.ekip, k.konum?.elle ? 1 : 0, k.ilce, k.koy, k.binalar, k.not, !!k.haritaGorsel, k.fotolar.length]);
+const imza = k => JSON.stringify([k.afet, k.dilekceTarihi, !!k.dilekce, k.etutTarihi, k.ekip, k.konum?.elle ? 1 : 0, k.ilce, k.koy, k.binalar, k.not, k.ekNot, !!k.haritaGorsel, k.fotolar.length]);
 const bosEtut = () => ilkHal !== null && imza(e) === ilkHal;
 function taslagiSakla() {
   if (!e) return taslakKuyruk;
@@ -350,7 +362,7 @@ function formAc(k, eski) {
   e = yukselt(k); kayitli = eski; ilkHal = null; delete e._taslak; delete e._kayitli;
   $('gpsStatus').textContent = '';
   $('dilekceTarihi').value = e.dilekceTarihi; $('etutTarihi').value = e.etutTarihi; $('dilekceTarihi').max = $('etutTarihi').max = gun();
-  $('notInput').value = e.not || '';
+  $('notInput').value = e.not || ''; $('ekNotInput').value = e.ekNot || '';
   $('tcRapor').checked=false; cizAlan(); cizDilekce(); elleKapat();
   $('formTitle').textContent = eski ? 'Etüdü düzenle' : 'Yeni etüt';
   $('deleteBtn').hidden = false;
@@ -378,7 +390,7 @@ async function liste() {
   filtre.innerHTML='<option value="*">Tüm ilçeler ('+tum.length+')</option>'+iller.map(i=>'<option value="'+esc(i)+'">'+esc(i)+' ('+adet(i)+')</option>').join('')+'<option value="-">İlçesi girilmemiş ('+adet('')+')</option>';
   filtre.value=[...filtre.options].some(o=>o.value===once)?once:'*';
   const q=buyuk($('searchInput').value.trim());
-  const gor=tum.filter(k=>(filtre.value==='*'||(filtre.value==='-'?!k.ilce:k.ilce===filtre.value))&&buyuk(`${kisiler(k).map(p=>p.ad+' '+p.tc).join(' ')} ${k.ilce} ${k.koy} ${k.afet} ${k.ekip.join(' ')} ${k.not} ${k.parsel?.ada||''} ${k.parsel?.parsel||''}`).includes(q));
+  const gor=tum.filter(k=>(filtre.value==='*'||(filtre.value==='-'?!k.ilce:k.ilce===filtre.value))&&buyuk(`${kisiler(k).map(p=>p.ad+' '+p.tc).join(' ')} ${k.ilce} ${k.koy} ${k.afet} ${k.ekip.join(' ')} ${k.not} ${k.ekNot} ${k.parsel?.ada||''} ${k.parsel?.parsel||''}`).includes(q));
   listeUrl.forEach(u=>URL.revokeObjectURL(u)); listeUrl=[];
   $('countTitle').textContent=tum.length+' etüt';
   const draft=tum.filter(k=>k._taslak).length;
@@ -426,7 +438,18 @@ function olayiCiz(){
   const k=e,g=k?.haritaGorsel;if(!g)return;
   CIZIM.ac(g.blob,haritaCizim(k),c=>{if(e!==k||k.haritaGorsel!==g)return;g.cizim=c;g.elle=true;cizAlan();taslakYaz(true);}).catch(x=>{console.error(x);toast('Görüntü açılamadı.');});
 }
-function indir(blob,ad){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=ad;a.click();setTimeout(()=>URL.revokeObjectURL(u),60000);}
+// Telefon, dosyayı yalnız doğrudan bir dokunuşla açtırır. Bu yüzden dosya önce hazırlanır, sonra düğmeyle açılır.
+let dosya=null,dosyaUrl=null;
+function dosyaHazir(blob,ad,baslik,not=''){
+  if(dosyaUrl)URL.revokeObjectURL(dosyaUrl);
+  dosya=new File([blob],ad,{type:blob.type});dosyaUrl=URL.createObjectURL(dosya);
+  $('dosyaBaslik').textContent=baslik;$('dosyaNot').textContent=[not,ad].filter(Boolean).join(' ');
+  $('dosyaIndir').href=dosyaUrl;$('dosyaIndir').download=ad;
+  let paylas=false;try{paylas=!!navigator.canShare?.({files:[dosya]});}catch{/* desteklenmiyor */}
+  $('dosyaPaylas').hidden=!paylas;
+  if(!$('dosyaDialog').open)$('dosyaDialog').showModal();
+}
+$('dosyaPaylas').onclick=()=>navigator.share({files:[dosya]}).catch(x=>{if(x?.name==='AbortError')return;console.warn('Paylaşılamadı',x);$('dosyaNot').textContent='Paylaşım açılamadı. "Telefona indir"e dokun.';});
 function raporAd(k,uzanti){return 'Etut_'+(k.ilce||'Rize').replace(/[^a-zA-Z0-9ğüşıöçĞÜŞİÖÇ_-]/g,'_')+'_'+(k.etutTarihi||gun())+'_'+k.id.slice(0,8)+'.'+uzanti;}
 $('haritaInput').onchange=async ev=>{
   const f=ev.target.files[0],k=e; ev.target.value='';if(!f||!k)return;
@@ -437,17 +460,39 @@ $('haritaInput').onchange=async ev=>{
   if(e!==k)return;
   cizAlan();taslakYaz(true);if(!k.haritaGorsel.mavi)olayiCiz();else toast('Mavi nokta bulundu; afet yönü kendiliğinden çizilir.');
 };
+async function raporYap(k){
+  const roles=Object.fromEntries(window.EKIP.flatMap(g=>g.kisiler.map(n=>[n,g.meslek])));
+  let sketch=null;if(RAPOR.polygonGecerli(k.alanSiniri))try{sketch=await RAPOR.kroki(k);}catch(x){console.warn('Kroki çizilemedi',x);}
+  // Google görüntüsü eklendiyse rapora o, eklenmediyse uydu görüntüsü girer.
+  let uydu=null,harita=null;const cizim=haritaCizim(k);
+  if(cizim.length)harita=await CIZIM.birlestir(k.haritaGorsel.blob,cizim);
+  if(!k.haritaGorsel){
+    await sureli(uyduAl(k),20000,'Uydu').catch(x=>console.warn(x));
+    if(SAHA.kapsar(k.uydu,k))uydu={...k.uydu,blob:await SAHA.raporGorsel(k,k.uydu)};
+  }
+  return {blob:await RAPOR.word(k,{harita,roles,tc:$('tcRapor').checked,sketch,uydu}),eksikGorsel:!uydu&&!k.haritaGorsel};
+}
+// Saklanan kopya: ekrandaki fotoğraflar telefon tarafından bellekten atıldıysa oradan okunur.
+const sakliEtut=async id=>(await islem('taslak','readonly',s=>s.get(id)))?.etut||await islem('etutler','readonly',s=>s.get(id));
+let raporSuruyor=false;
 $('wordBtn').onclick=async ()=>{
-  if(!e)return;const k=e,b=$('wordBtn');b.disabled=true;
-  try{ await fotoKuyruk.catch(()=>{});await taslagiSakla();const roles=Object.fromEntries(window.EKIP.flatMap(g=>g.kisiler.map(n=>[n,g.meslek])));
-    let sketch=null;if(RAPOR.polygonGecerli(k.alanSiniri))try{sketch=await RAPOR.kroki(k);}catch(x){console.warn('Kroki çizilemedi',x);}
-    // Google görüntüsü eklendiyse rapora o, eklenmediyse uydu görüntüsü girer.
-    let uydu=null,harita=null;const cizim=haritaCizim(k);
-    if(cizim.length)harita=await CIZIM.birlestir(k.haritaGorsel.blob,cizim);
-    if(!k.haritaGorsel){await uyduAl(k);if(SAHA.kapsar(k.uydu,k))uydu={...k.uydu,blob:await SAHA.raporGorsel(k,k.uydu)};}
-    const eksikGorsel=!uydu&&!k.haritaGorsel;
-    const blob=await RAPOR.word(k,{harita,roles,tc:$('tcRapor').checked,sketch,uydu});indir(blob,raporAd(k,'docx'));toast(eksikGorsel?'Rapor hazır ama uydu görüntüsü yok. '+(k.konum?'İnternet varken yeniden oluştur.':'Önce konum al.'):'Word raporu hazır.');
-  }catch(x){console.error(x);toast('Rapor oluşturulamadı.');}finally{b.disabled=false;}
+  if(!e||raporSuruyor)return;
+  const k=e,b=$('wordBtn'),yazi=b.textContent;raporSuruyor=true;b.disabled=true;b.textContent='Rapor hazırlanıyor…';
+  try{
+    await sureli(fotoKuyruk,30000,'Fotoğraf').catch(x=>console.warn(x));
+    // Kayıt gecikse de rapor ekrandaki bilgilerle hazırlanır.
+    await sureli((async()=>taslagiSakla())(),5000,'Taslak').catch(x=>console.warn(x));
+    let r;
+    try{r=await sureli(raporYap(k),60000,'Rapor');}
+    catch(x){
+      console.warn('Rapor saklanan kopyadan yeniden deneniyor',x);
+      const s=await sakliEtut(k.id);if(!s)throw x;
+      r=await sureli(raporYap(yukselt(s)),60000,'Rapor');
+    }
+    if(e!==k)return;
+    dosyaHazir(r.blob,raporAd(k,'docx'),'Word raporu hazır',r.eksikGorsel?'Uydu görüntüsü eklenemedi. '+(k.konum?'İnternet varken yeniden oluştur.':'Önce konum al.'):'');
+  }catch(x){console.error(x);toast('Rapor oluşturulamadı: '+(x?.message||'bilinmeyen hata'));}
+  finally{raporSuruyor=false;b.disabled=false;b.textContent=yazi;}
 };
 
 // --- GPS ---
@@ -595,18 +640,47 @@ function secimAc(tur) {
 
 // --- Yedek ---
 const b64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(b); });
-async function yedekle() {
-  const [tum,tas] = await Promise.all([hepsi(),taslaklar()]);
-  if (!tum.length && !tas.length) return toast('Yedeklenecek kayıt yok.');
+// Yedeğe girecek etütler ilçe ilçe listeden seçilir; başta hepsi işaretlidir.
+const yedekKutulari = () => [...$('yedekListe').querySelectorAll('[data-yedek]')];
+function yedekOzet() {
+  const k = yedekKutulari(), n = k.filter(x => x.checked).length;
+  $('yedekAl').textContent = n ? `${n} etüdü yedekle` : 'Etüt seçilmedi'; $('yedekAl').disabled = !n;
+  $('yedekHepsi').textContent = n === k.length ? 'Seçimi kaldır' : 'Hepsini seç';
+  for (const g of $('yedekListe').querySelectorAll('[data-yedek-grup]')) {
+    const x = k.filter(y => y.dataset.ilce === g.dataset.yedekGrup), s = x.filter(y => y.checked).length;
+    g.checked = s === x.length; g.indeterminate = s > 0 && s < x.length;
+  }
+}
+async function yedekSec() {
+  const tum = await etutleriBirlesik();
+  if (!tum.length) return toast('Yedeklenecek kayıt yok.');
+  tum.sort((a, b) => (b.guncelleme || b.olusturma).localeCompare(a.guncelleme || a.olusturma));
+  const ilceler = [...new Set(tum.map(k => k.ilce || ''))].sort((a, b) => a.localeCompare(b, 'tr'));
+  $('yedekListe').innerHTML = ilceler.map(i => `<label class="grup"><input type="checkbox" data-yedek-grup="${esc(i)}">${esc(i || 'İlçesi girilmemiş')}</label>` + tum.filter(k => (k.ilce || '') === i).map(k =>
+    `<label><input type="checkbox" checked data-yedek="${esc(k.id)}" data-ilce="${esc(i)}"><span>${esc(kisiler(k)[0]?.ad || k.koy || 'İsimsiz etüt')}<span>${esc([kisiler(k)[0]?.ad && k.koy, k.afet, k.etutTarihi && gunYaz(k.etutTarihi), k._taslak && 'taslak'].filter(Boolean).join(' · '))}</span></span></label>`).join('')).join('');
+  yedekOzet(); $('yedekDialog').showModal();
+}
+$('yedekListe').onchange = ev => {
+  const g = ev.target.dataset.yedekGrup;
+  if (g !== undefined) for (const x of yedekKutulari()) if (x.dataset.ilce === g) x.checked = ev.target.checked;
+  yedekOzet();
+};
+$('yedekHepsi').onclick = () => { const k = yedekKutulari(), v = !k.every(x => x.checked); for (const x of k) x.checked = v; yedekOzet(); };
+$('yedekAl').onclick = async () => {
+  const b = $('yedekAl'); b.disabled = true; b.textContent = 'Hazırlanıyor…';
+  try { await yedekle(new Set(yedekKutulari().filter(x => x.checked).map(x => x.dataset.yedek))); $('yedekDialog').close(); $('dosyaBaslik').focus(); }
+  catch (x) { console.error(x); toast('Yedek alınamadı.'); yedekOzet(); }
+};
+async function yedekle(secili) {
+  // Kaydedilmiş hali ve üzerindeki taslak birlikte yedeklenir.
+  const [tum, tas] = (await Promise.all([hepsi(), taslaklar()])).map(l => l.filter(k => secili.has(k.id)));
   const encode=async k=>({...k,uydu:k.uydu?.blob?{...k.uydu,blob:undefined,veri:await b64(k.uydu.blob)}:null,haritaGorsel:k.haritaGorsel?.blob?{kaynak:k.haritaGorsel.kaynak,tarih:k.haritaGorsel.tarih,cizim:k.haritaGorsel.cizim||[],mavi:k.haritaGorsel.mavi||null,elle:!!k.haritaGorsel.elle,veri:await b64(k.haritaGorsel.blob)}:null,dilekce:k.dilekce?.blob?{...k.dilekce,blob:undefined,veri:await b64(k.dilekce.blob),onizleme:k.dilekce.onizleme?await b64(k.dilekce.onizleme):null}:null,fotolar:await Promise.all(k.fotolar.map(async f=>({zaman:f.zaman,veri:await b64(f.blob)})))});
   const etutler=await Promise.all(tum.map(encode));
   const taslak=await Promise.all(tas.map(async t=>({id:t.id,kayitli:t.kayitli,etut:await encode(t.etut)})));
-  const a = document.createElement('a'), g = new Date(), iki = n => String(n).padStart(2, '0');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify({ tur: 'etut-notlari', surum: 5, etutler, taslaklar:taslak })], { type: 'application/json' }));
-  a.download = `Etut_Yedek_${g.getFullYear()}-${iki(g.getMonth() + 1)}-${iki(g.getDate())}_${iki(g.getHours())}${iki(g.getMinutes())}.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  toast(`${tum.length} kayıt, ${tas.length} taslak yedeklendi. Dosyayı güvenli yerde sakla.`);
+  const g = new Date(), iki = n => String(n).padStart(2, '0');
+  dosyaHazir(new Blob([JSON.stringify({ tur: 'etut-notlari', surum: 5, etutler, taslaklar: taslak })], { type: 'application/json' }),
+    `Etut_Yedek_${g.getFullYear()}-${iki(g.getMonth() + 1)}-${iki(g.getDate())}_${iki(g.getHours())}${iki(g.getMinutes())}.json`,
+    `${secili.size} etütlük yedek hazır`, 'Güvenli bir yere kaydet.');
 }
 function yedektenCoz(k) {
   if (!k || typeof k.id !== 'string' || !Array.isArray(k.binalar) || !k.binalar.length) throw new Error('bozuk kayıt');
@@ -615,7 +689,7 @@ function yedektenCoz(k) {
   const sayi = v => typeof v === 'number' && Number.isFinite(v);
   b.id = k.id; b.olusturma = yazi(k.olusturma) || b.olusturma;
   b.guncelleme = yazi(k.guncelleme) || b.olusturma;
-  for (const a of ['ilce', 'koy', 'not']) b[a] = yazi(k[a]);
+  for (const a of ['ilce', 'koy', 'not', 'ekNot']) b[a] = yazi(k[a]);
   if(RAPOR.polygonGecerli(k.alanSiniri)) b.alanSiniri=k.alanSiniri.map(q=>[...q]);
   if(k.haritaGorsel?.veri){const [bas,veri]=k.haritaGorsel.veri.split(',');if(!/^data:image\/(jpeg|png);base64$/.test(bas))throw Error('Harita görüntüsü türü');b.haritaGorsel={kaynak:yazi(k.haritaGorsel.kaynak),tarih:yazi(k.haritaGorsel.tarih),cizim:CIZIM.gecerli(k.haritaGorsel.cizim),elle:!!k.haritaGorsel.elle,mavi:['x','y','oran'].every(a=>sayi(k.haritaGorsel.mavi?.[a])&&k.haritaGorsel.mavi[a]>0)?{x:k.haritaGorsel.mavi.x,y:k.haritaGorsel.mavi.y,oran:k.haritaGorsel.mavi.oran}:null,blob:new Blob([Uint8Array.from(atob(veri),c=>c.charCodeAt(0))],{type:bas.includes('png')?'image/png':'image/jpeg'})};}
   if (SAHA.gecerli(k.uydu) && /^data:image\/jpeg;base64,/.test(k.uydu.veri)) b.uydu = { x: k.uydu.x, y: k.uydu.y, z: k.uydu.z, kaynak: yazi(k.uydu.kaynak), zaman: yazi(k.uydu.zaman), blob: new Blob([Uint8Array.from(atob(k.uydu.veri.split(',')[1]), c => c.charCodeAt(0))], { type: 'image/jpeg' }) };
@@ -670,7 +744,7 @@ async function yedektenAl(dosya) {
       const onceki=eskiTas.get(t.id)?.etut;
       return (!onceki||(onceki.guncelleme||onceki.olusturma||'')<zaman) && (!sonKayit.has(t.id)||(sonKayit.get(t.id).guncelleme||sonKayit.get(t.id).olusturma||'')<=zaman);
     });
-    await new Promise((ok,no)=>{const tr=db.transaction(['etutler','taslak'],'readwrite'); yaz.forEach(k=>tr.objectStore('etutler').put(k)); yeniTas.forEach(t=>tr.objectStore('taslak').put(t));tr.oncomplete=ok;tr.onerror=tr.onabort=()=>no(tr.error);});
+    await islem(['etutler','taslak'],'readwrite',t=>{yaz.forEach(k=>t.objectStore('etutler').put(k));yeniTas.forEach(x=>t.objectStore('taslak').put(x));});
     toast(`${yaz.length} kayıt ve ${yeniTas.length} taslak alındı.`);
     await liste();
   } catch (x) { console.error(x); toast('Bu dosya okunamadı. Uygulamanın yedek dosyasını seç.'); }
@@ -684,7 +758,7 @@ async function kaydet() {
   $('saveBtn').disabled = true;
   try {
     await taslakKuyruk.catch(()=>{});
-    await new Promise((ok,no)=>{ const t=db.transaction(['etutler','taslak'],'readwrite'); t.objectStore('etutler').put(k); t.objectStore('taslak').delete(k.id); t.oncomplete=ok;t.onerror=t.onabort=()=>no(t.error); });
+    await islem(['etutler','taslak'],'readwrite',t=>{t.objectStore('etutler').put(k);t.objectStore('taslak').delete(k.id);});
     const x = eksikler(k);
     await anaEkran();
     toast(x.length ? `Kaydedildi. Eksik: ${x.join(', ')}` : 'Etüt kaydedildi.');
@@ -765,7 +839,7 @@ $('backBtn').onclick = async () => {
 $('saveBtn').onclick = kaydet;
 $('deleteBtn').onclick = () => onay('Yalnızca bu etüt ve fotoğrafları silinsin mi? Geri alınamaz.', 'Sil', async () => {
   gpsDur();clearTimeout(taslakT);taslakT=0;const id=e.id; await fotoKuyruk.catch(()=>{}); await taslakKuyruk.catch(()=>{});
-  await new Promise((ok,no)=>{const t=db.transaction(['etutler','taslak'],'readwrite');t.objectStore('etutler').delete(id);t.objectStore('taslak').delete(id);t.oncomplete=ok;t.onerror=t.onabort=()=>no(t.error);});
+  await islem(['etutler','taslak'],'readwrite',t=>{t.objectStore('etutler').delete(id);t.objectStore('taslak').delete(id);});
   await anaEkran();toast('Etüt silindi.');
 });
 $('confirmOk').onclick = () => { $('confirmDialog').close(); onayla?.(); };
@@ -773,8 +847,8 @@ $('gpsBtn').onclick = gpsAl;
 $('ilceBtn').onclick = () => secimAc('ilce');
 $('koyBtn').onclick = () => secimAc('koy');
 // Tarayıcının konuşma hizmeti iPhone'da ekranı kilitlediği için telefon klavyesinin mikrofonu kullanılır.
-$('micBtn').onclick = () => { const t = $('notInput'); t.focus(); t.setSelectionRange(t.value.length, t.value.length); t.scrollTop = t.scrollHeight; $('micStatus').textContent = 'Klavye açıldı. Mikrofon tuşuna dokunup konuş.'; };
-$('notInput').oninput = ev => { e.not = ev.target.value; taslakYaz(); };
+for (const b of document.querySelectorAll('[data-mic]')) b.onclick = () => { const t = $(b.dataset.mic); t.focus(); t.setSelectionRange(t.value.length, t.value.length); t.scrollTop = t.scrollHeight; t.nextElementSibling.textContent = 'Klavye açıldı. Mikrofon tuşuna dokunup konuş.'; };
+for (const [id, alan] of [['notInput', 'not'], ['ekNotInput', 'ekNot']]) $(id).oninput = ev => { e[alan] = ev.target.value; taslakYaz(); };
 $('koySearch').oninput = koyListe;
 $('ileriBtn').onclick = () => {
   const n = SEKME.findIndex(s => s[0] === sekme);
@@ -795,7 +869,7 @@ const fotoIsle=ev=>{fotoKuyruk=Promise.all([fotoKuyruk.catch(()=>{}),fotoEkle(ev
 $('cameraInput').onchange = $('galleryInput').onchange = fotoIsle;
 $('searchInput').oninput = liste;
 $('ilceFiltre').onchange=()=>{hafiza.yaz('ilce-filtre',$('ilceFiltre').value);liste();};
-$('backupBtn').onclick = () => yedekle().catch(x => { console.error(x); toast('Yedek alınamadı.'); });
+$('backupBtn').onclick = () => yedekSec().catch(x => { console.error(x); toast('Yedek alınamadı.'); });
 $('restoreBtn').onclick = () => $('restoreInput').click();
 $('restoreInput').onchange = async ev => { const f = ev.target.files[0]; ev.target.value = ''; if (f) await yedektenAl(f); };
 const haritaSec = () => {
