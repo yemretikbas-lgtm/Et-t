@@ -13,7 +13,7 @@
 </head>
 <body>
 <header class="topbar">
-  <div><strong>Etüt Notları</strong><small>Rize AFAD saha kaydı, sürüm 0.8.2</small></div>
+  <div><strong>Etüt Notları</strong><small>Rize AFAD saha kaydı, sürüm 0.8.4</small></div>
   <div class="topbar-status">
     <span id="netBadge" class="badge">Hazırlanıyor</span>
     <button type="button" id="ekranAcikBtn" class="badge ekran-acik" aria-pressed="true" aria-label="Ekranı açık tut" aria-describedby="ekranAcikDurum">Ekran: hazırlanıyor</button>
@@ -64,11 +64,12 @@
     <div class="card form-card">
       <h3>Dilekçe ve tarihler</h3>
       <div class="photo-buttons">
-        <label class="btn secondary filebtn">Dilekçeyi çek<input id="dilekceKamera" type="file" accept="image/*" capture="environment"></label>
-        <label class="btn secondary filebtn">Dilekçe yükle<input id="dilekceDosya" type="file" accept="image/*,application/pdf,.pdf"></label>
+        <label class="btn secondary filebtn">Sayfayı çek<input id="dilekceKamera" type="file" accept="image/*" capture="environment"></label>
+        <label class="btn secondary filebtn">Dilekçe yükle<input id="dilekceDosya" type="file" multiple accept="image/*,application/pdf,.pdf"></label>
       </div>
       <p id="dilekceDurum" class="status" role="status"></p>
       <div id="dilekceBilgi"></div>
+      <div id="dilekceSayfalar"></div>
       <div class="iki">
         <div><label for="dilekceTarihi">Dilekçe tarihi</label><input id="dilekceTarihi" type="date"></div>
         <div><label for="etutTarihi">Etüt tarihi</label><input id="etutTarihi" type="date"></div>
@@ -156,6 +157,10 @@
     <div class="card form-card">
       <h3>Word raporu</h3>
       <label class="tc-opsiyon"><input id="tcRapor" type="checkbox"> Yetkili rapora T.C. kimlik numaralarını da ekle</label>
+      <div id="dilekceRapor" hidden>
+        <label class="tc-opsiyon"><input id="dilekceGoruntu" type="checkbox"> Dilekçe sayfalarının görüntüsünü de ekle</label>
+        <p id="dilekceRaporNot" class="hint" role="status"></p>
+      </div>
       <button type="button" class="btn primary wide" id="wordBtn">Word raporu oluştur (.docx)</button>
       <p class="hint">Fotoğraflar, bina/kat/oturan tablosu ve seçilen ekibin imza alanları; düzenlenebilir teknik taslak.</p>
     </div>

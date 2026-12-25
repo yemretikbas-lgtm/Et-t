@@ -1,11 +1,20 @@
-ETÜT NOTLARI v0.8.2 - KURULUM / GÜNCELLEME
+ETÜT NOTLARI v0.8.4 - KURULUM / GÜNCELLEME
 
 1. MEVCUT TELEFONDA önce "Yedekle" ile yedeği güvenli konuma alın.
 2. Mevcut GitHub Pages deposunun ana dizinindeki dosyaları bu ZIP'ten çıkan dosyalarla güncelleyin. ZIP'in kendisini yüklemeyin. Başka bir depo/adres kullanırsanız tarayıcının yerel kayıtları otomatik taşınmaz; yedekten almanız gerekir.
 3. Aynı HTTPS adresinde açın; yeni çevrimdışı sürüm indirilir. IndexedDB adı korunmuştur; eski tek taslak kendi etüt kimliğine taşınır. İlk açılışta diğer açık sekmelerin kapatılması gerekebilir.
 4. Yeni etüt kendi taslağını oluşturur. Geri ile çıkınca ayrı saklanır; Kaydet yalnızca o etüdü kaydeder. İlçe seçicisi ve ilçe özetleriyle kayıtları/taslakları filtreleyin.
 
-YENİLİKLER (v0.8.2):
+YENİLİKLER (v0.8.4):
+- Dilekçeye birden çok fotoğraf veya PDF sayfası (en çok 10 sayfa) eklenir. Her sayfanın okunan metni Olay sekmesinde görünür ve düzeltilebilir.
+- Dilekçe metni Word raporunun sonuna "EK: Dilekçe metni" olarak girer. Güvenilir okunamayan (çoğunlukla el yazısı) metin, siz düzeltip "metin doğru" kutusunu işaretlemedikçe rapora girmez; yerine okunamadığı yazılır.
+- Sayfa görüntüsünü ekleme seçeneği Word düğmesinin üstündedir. Okunamayan sayfa varsa kendiliğinden işaretlenir. Görüntüde T.C. kimlik no, telefon ve adres açık görünür; metinde numaralar gizlenir.
+- Eski etütlerdeki dilekçe için "Metni oku" düğmesine dokunun.
+
+ÖNCEKİ YENİLİKLER (v0.8.3):
+- Eski sürümlerde karışan görüntüler fark edilir. Uydu görüntüsünün yerine başka görüntü geçmişse doğrusu internetten yeniden alınır. Aynı görüntü iki yerde duruyorsa etüt açılırken bildirilir.
+
+ÖNCEKİ YENİLİKLER (v0.8.2):
 - Fotoğraf, uydu ve dilekçe görüntüleri iPhone'un okuyamaz hale getirmediği yeni bir biçimde saklanır. Eski kayıtlar ilk açılışta kendiliğinden taşınır; "taşınıyor" yazarken uygulamayı kapatmayın.
 - Okunamayan görüntü raporu veya yedeği durdurmaz, kaç tane olduğu bildirilir.
 

@@ -84,11 +84,11 @@ const RAPOR = (() => {
   async function word(k,opt={}){
     const files={},imgrels=[],doc=[],bina=k.binalar||[],roles=opt.roles||{};
     let imgId=0;
-    async function image(blob,caption){
+    async function image(blob,caption,enY=4100000){
       if(!blob||!['image/jpeg','image/png'].includes(blob.type))return;
       const ext=blob.type==='image/png'?'png':'jpg',id=++imgId,path='word/media/image'+id+'.'+ext;
       files[path]=new Uint8Array(await blob.arrayBuffer());imgrels.push('<Relationship Id="rIdImg'+id+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image'+id+'.'+ext+'"/>');
-      const [w,h]=await dimensions(blob);const scale=Math.min(5400000/w,4100000/h),cx=Math.max(1,Math.round(w*scale)),cy=Math.max(1,Math.round(h*scale));
+      const [w,h]=await dimensions(blob);const scale=Math.min(5400000/w,enY/h),cx=Math.max(1,Math.round(w*scale)),cy=Math.max(1,Math.round(h*scale));
       doc.push('<w:p><w:pPr><w:keepNext/><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr id="'+id+'" name="Görsel '+id+'"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="'+id+'" name="'+xe(caption)+'"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg'+id+'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>',p(caption,'Caption'));
     }
     const rows=[['Bina','Yapı türü','Kat','Konut','Oturan kişi / kişiler']],kisiler=bina.flatMap(b=>(b.katlar||[]).flatMap(x=>x.kisiler||[])),konut=bina.reduce((n,b)=>n+(b.katlar||[]).reduce((a,x)=>a+(+x.konut||0),0),0);
@@ -112,6 +112,12 @@ const RAPOR = (() => {
     doc.push(pageBreak,p('Etüt ekibi ve imzalar','Heading1'),p('Aşağıdaki imza alanları etüde katılan ve programda seçilen ekip üyeleri için açılmıştır.'));
     if(k.ekip?.length){const rs=[['Adı soyadı / unvanı','İmza']];k.ekip.forEach(n=>rs.push([n+'\n'+(roles[n]||'Unvan belirtilmemiş')+'\nTarih: ____ / ____ / ______','\n\n\n']));doc.push(table(rs,[5800,3838]));}
     else doc.push(p('Ekip kaydı girilmemiştir. İmza öncesi tamamlayınız.\n\nAdı soyadı: _______________________    İmza: _______________________'));
+    // Dilekçe rapora ek olarak, okunduğu haliyle girer. Okunamayan yer açıkça yazılır ki eksik bilgi tahminle doldurulmasın.
+    if(opt.dilekce?.length){
+      doc.push(pageBreak,p('EK: Dilekçe metni','Heading1'),p('Dilekçe tarihi: '+trdate(k.dilekceTarihi)+'. Sayfa sayısı: '+opt.dilekce.length+'. Bu bölüm başvuru sahibinin dilekçesidir, ekibin tespiti değildir.'+(opt.tc?'':' Metindeki T.C. kimlik ve telefon numaraları gizlenmiştir.')));
+      opt.dilekce.forEach((s,i)=>doc.push(p((i+1)+'. sayfa','Heading2'),p(s.metin?(s.kontrol?'Metin ekip tarafından dilekçe sayfasıyla karşılaştırılmıştır.':'Metin telefonda otomatik okunmuştur, kontrol edilmemiştir; okuma hatası içerebilir.'):s.blob?'Bu sayfanın metni otomatik okunamadı. Aşağıdaki sayfa görüntüsü esas alınmalıdır.':'Bu sayfanın metni okunamadı. İçeriği tahmin edilmemeli, dilekçenin aslına bakılmalıdır.','Caption'),...(s.metin?[p(s.metin)]:[])));
+      for(let i=0;i<opt.dilekce.length;i++)await image(opt.dilekce[i].blob,'Dilekçe, '+(i+1)+'. sayfa görüntüsü',8000000);
+    }
     const ns='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
     files['word/document.xml']='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document '+ns+'><w:body>'+doc.join('')+p()+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="500" w:footer="500" w:gutter="0"/></w:sectPr></w:body></w:document>';
     function style(id,name,sz,bold=false,center=false,keep=false){return '<w:style w:type="paragraph"'+(id==='Normal'?' w:default="1"':'')+' w:styleId="'+id+'"><w:name w:val="'+name+'"/>'+(id==='Normal'?'':'<w:basedOn w:val="Normal"/>')+'<w:qFormat/><w:pPr>'+(keep?'<w:keepNext/>':'')+'<w:spacing w:before="'+(keep?160:0)+'" w:after="100" w:line="260" w:lineRule="auto"/>'+(center?'<w:jc w:val="center"/>':'')+'</w:pPr><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="Times New Roman" w:cs="Times New Roman"/>'+(bold?'<w:b/>':'')+'<w:sz w:val="'+sz+'"/><w:szCs w:val="'+sz+'"/></w:rPr></w:style>';}

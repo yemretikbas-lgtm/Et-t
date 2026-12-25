@@ -14,45 +14,38 @@ const DILEKCE = (() => {
   }
   const jpeg = (c, kalite = .8) => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(Error('JPEG')), 'image/jpeg', kalite));
 
-  async function pdfHazirla(dosya) {
+  // PDF'in yazısı seçilebiliyorsa metin doğrudan alınır, görüntü okumaya gerek kalmaz.
+  async function pdfSayfalari(dosya, enCok, al) {
     const pdf = await import('./okuma-pdf.js');
     pdf.GlobalWorkerOptions.workerSrc = new URL('./okuma-pdf-isci.js', location.href).href;
     const is = pdf.getDocument({ data: new Uint8Array(await dosya.arrayBuffer()), isEvalSupported: false });
-    const d = await is.promise, sayfalar = [];
-    let metin = '';
     try {
-      for (let n = 1; n <= Math.min(3, d.numPages); n++) {
+      const d = await is.promise;
+      for (let n = 1; n <= Math.min(enCok, d.numPages); n++) {
         const s = await d.getPage(n), ic = await s.getTextContent();
-        metin += ic.items.map(x => x.str + (x.hasEOL ? '\n' : ' ')).join('') + '\n';
-        const g = s.getViewport({ scale: 1 }), v = s.getViewport({ scale: 2200 / Math.max(g.width, g.height) });
-        const c = document.createElement('canvas');
+        const metin = duzelt(ic.items.map(x => x.str + (x.hasEOL ? '\n' : ' ')).join(''));
+        const g = s.getViewport({ scale: 1 }), v = s.getViewport({ scale: 2200 / Math.max(g.width, g.height) }), c = document.createElement('canvas');
         c.width = Math.round(v.width); c.height = Math.round(v.height);
         await s.render({ canvas: c, canvasContext: c.getContext('2d'), viewport: v }).promise;
-        sayfalar.push(c);
+        await al(await jpeg(c), metin.replace(/\s/g, '').length > 60 ? metin : null);
+        c.width = c.height = 0;
       }
+      return d.numPages;
     } finally { await is.destroy(); }
-    return { metin, sayfalar };
   }
-  // Saklanacak dosya ile okunacak sayfaları hazırlar.
-  async function hazirla(dosya) {
-    if (dosya.type === 'application/pdf' || /\.pdf$/i.test(dosya.name)) {
-      const blob = new Blob([dosya], { type: 'application/pdf' });
-      try {
-        const p = await pdfHazirla(dosya);
-        return { blob, onizleme: await jpeg(await tuval(p.sayfalar[0], p.sayfalar[0].width, p.sayfalar[0].height, 1400)), ...p };
-      } catch (x) { console.error(x); return { blob, onizleme: null, metin: '', sayfalar: [] }; }
-    }
-    const im = await createImageBitmap(dosya, { imageOrientation: 'from-image' });
-    const c = await tuval(im, im.width, im.height, 2400); im.close();
-    const k = await jpeg(await tuval(c, c.width, c.height, 1800));
-    return { blob: k, onizleme: k, metin: '', sayfalar: [c] };
+  // Dosyadaki her sayfa sırayla al(görüntü, metin | null) ile verilir; toplam sayfa sayısı döner.
+  async function sayfalar(dosya, enCok, al) {
+    if (dosya.type === 'application/pdf' || /\.pdf$/i.test(dosya.name || '')) return pdfSayfalari(dosya, enCok, al);
+    const im = await createImageBitmap(dosya, { imageOrientation: 'from-image' }), c = await tuval(im, im.width, im.height, 2200);
+    im.close();
+    await al(await jpeg(c), null);
+    return 1;
   }
+  const duzelt = t => t.replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 
   const betik = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(Error('Okuma dosyası yüklenemedi')); document.head.append(s); });
-  async function oku(hazir, ilerleme) {
-    // Yazısı seçilebilen PDF'te görüntü okumaya gerek yok.
-    if (hazir.metin.replace(/\s/g, '').length > 60) return hazir.metin;
-    if (!hazir.sayfalar.length) throw Error('Sayfa açılamadı');
+  // Birkaç sayfa aynı okuyucuyla okunur; iş bitince kapat() çağrılmalıdır.
+  async function okuyucu(ilerleme) {
     if (!window.Tesseract) await betik('./okuma-tesseract.js');
     const yol = d => new URL(d, location.href).href;
     const w = await Tesseract.createWorker('tur', 1, {
@@ -60,12 +53,19 @@ const DILEKCE = (() => {
       workerBlobURL: false, cacheMethod: 'none',
       logger: m => { if (m.status === 'recognizing text') ilerleme?.(Math.round(m.progress * 100)); }
     });
-    try {
-      let t = '';
-      for (const c of hazir.sayfalar) t += (await w.recognize(c)).data.text + '\n';
-      return t;
-    } finally { await w.terminate(); }
+    return {
+      async oku(blob) { const { text, confidence } = (await w.recognize(blob)).data; return { metin: duzelt(text), guven: Math.round(confidence) || 0 }; },
+      kapat: () => w.terminate()
+    };
   }
+  // El yazısında okuma güveni düşer; o metin kullanıcı doğrulamadan rapora girmez.
+  const GUVEN = 70;
+  const guvenilir = s => !!s.metin?.trim() && (s.kontrol || s.guven >= GUVEN && s.metin.replace(/\s/g, '').length > 30);
+  // Kimlik ve telefon numaraları, okuma hatasıyla araya giren boşluk ve benzer harflerle birlikte gizlenir.
+  const gizle = m => m
+    .replace(/(T\s?\.?\s?C\s?\.?[^\n\d]{0,30}?)(?<![\p{L}\d])[\dOoIıl|][\dOoIıl| .]{8,16}(?![\p{L}\d])/gu, '$1[kimlik no gizlendi]')
+    .replace(/(?<![\d+])[1-9](?:[ .]?\d){10}(?![ .]?\d)/g, '[kimlik no gizlendi]')
+    .replace(/(?<!\d)(?:\+?\s?90[ .\-]?)?0?[ .\-]?\(?\s?0?[2-5]\d\d\s?\)?[ .\-\/]?\d{3}[ .\-]?\d{2}[ .\-]?\d{2}(?!\d)/g, ' [telefon gizlendi]').replace(/ {2,}(?=\[telefon)/g, ' ');
 
   function tarihler(metin, bugun = new Date()) {
     const s = sade(metin), bulunan = new Map();
@@ -125,5 +125,5 @@ const DILEKCE = (() => {
     // Yarım puanlık fark yalnız son kullanılan ilçedir; tek başına kesinlik saymaz.
     return { adaylar: varsa.slice(0, 4).map(({ ilce, koy }) => ({ ilce, koy })), kesin: varsa.length > 0 && varsa[0].p >= 5 && (varsa.length === 1 || varsa[0].p - varsa[1].p >= 1) };
   }
-  return { hazirla, oku, tarihler, yer };
+  return { sayfalar, okuyucu, guvenilir, gizle, tarihler, yer };
 })();

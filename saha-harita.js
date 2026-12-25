@@ -115,5 +115,5 @@ const SAHA = (() => {
   function googleUrl(q) { return valid(q) ? 'https://www.google.com/maps/@?api=1&map_action=map&center=' + encodeURIComponent(q.enlem + ',' + q.boylam) + '&zoom=19&basemap=satellite' : ''; }
   // Yedekten gelen kayıtta görüntü bilgisi denetlenir.
   const gecerli = g => !!g && [g.x, g.y].every(v => Number.isFinite(v) && Math.abs(v) <= S) && Number.isInteger(g.z) && g.z >= 10 && g.z <= 20;
-  return { valid, nokta, bakis, azimut, mesafe, binalar, kapsar, indir, symbols, svg, raporGorsel, googleUrl, gecerli, karo, ESRI_ATIF };
+  return { valid, nokta, bakis, azimut, mesafe, binalar, kapsar, indir, symbols, svg, raporGorsel, googleUrl, gecerli, boyut: [W, H], karo, ESRI_ATIF };
 })();

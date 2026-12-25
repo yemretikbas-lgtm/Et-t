@@ -64,12 +64,32 @@ async function kucukResim(kaynak) {
   c.getContext('2d').drawImage(im, (im.width - k) / 2, (im.height - k) / 2, k, k, 0, 0, 128, 128);
   return c.toDataURL('image/jpeg', .7);
 }
-const gidler = k => k ? [...(k.fotolar || []).map(f => f.gid), k.uydu?.gid, k.haritaGorsel?.gid, k.dilekce?.gid, k.dilekce?.onizlemeGid] : [];
+const gidler = k => k ? [...(k.fotolar || []).map(f => f.gid), k.uydu?.gid, k.haritaGorsel?.gid, k.dilekce?.gid, k.dilekce?.onizlemeGid, k.dilekce?.asilGid, ...(k.dilekce?.sayfalar || []).map(s => s.gid)] : [];
 // Etüdün ne kaydında ne taslağında geçen görüntüleri siler. Yalnız kayıt yazıldıktan sonra çağrılır.
 const gorselTemizle = id => islem(['etutler', 'taslak', 'gorseller'], 'readwrite', t => {
   const a = t.objectStore('etutler').get(id), b = t.objectStore('taslak').get(id), g = t.objectStore('gorseller'), h = g.getAllKeys(IDBKeyRange.bound(id + '/', id + '0', false, true));
   h.onsuccess = () => { const kalan = new Set([...gidler(a.result), ...gidler(b.result?.etut)]); for (const x of h.result) if (!kalan.has(x)) g.delete(x); };
 });
+// iPhone, eski biçimde saklanan görüntüleri birbiriyle karıştırabiliyordu (uydu görüntüsü yerine saha fotoğrafı gibi).
+// Uydu görüntüsü hep aynı boyutta üretilir; boyutu tutmayan görüntü uydu değildir.
+async function uyduMu(blob) {
+  const im = await createImageBitmap(blob), ok = im.width === SAHA.boyut[0] && im.height === SAHA.boyut[1];
+  im.close(); return ok;
+}
+// Aynı içerik iki ayrı yerde duruyorsa biri diğerinin yerine geçmiş olabilir. Silinmez, kullanıcıya sorulur.
+async function gorselDenetle(k) {
+  const l = [...k.fotolar.map((f, i) => [`${i + 1}. fotoğraf`, f.gid]), ['Google görüntüsü', k.haritaGorsel?.gid], ...(k.dilekce?.sayfalar || []).map((s, i) => [`dilekçenin ${i + 1}. sayfası`, s.gid])], gorulen = [], ayni = [];
+  if (k.uydu?.gid) { const b = await gorselOku(k.uydu.gid).catch(() => null); if (!b || !await uyduMu(b).catch(() => false)) k.uydu = null; else l.push(['uydu görüntüsü', k.uydu.gid]); }
+  for (const [ad, gid] of l) {
+    if (!gid) continue;
+    const b = await gorselOku(gid).catch(() => null);
+    if (!b) continue;
+    const veri = new Uint8Array(await b.arrayBuffer()), es = gorulen.find(g => g.veri.length === veri.length && g.veri.every((v, i) => v === veri[i]));
+    if (es) ayni.push(`${es.ad} ile ${ad}`); else gorulen.push({ ad, veri });
+  }
+  k.denetlendi = true;
+  return ayni;
+}
 const eskiBicim = k => !!(k && ((k.fotolar || []).some(f => f.blob) || k.uydu?.blob || k.haritaGorsel?.blob || k.dilekce?.blob));
 // Blob taşıyan (eski veya yedekten gelen) etüdü yeni biçime çevirir; okunamayan görüntü sayısını döner.
 async function gorselTasi(k) {
@@ -94,6 +114,13 @@ async function gorselTasi(k) {
     const { onizleme, ...d } = k.dilekce;
     k.dilekce = await cevir(d);
     k.dilekce.onizlemeGid = onizleme ? await yaz(onizleme) : null;
+  }
+  if (k.dilekce?.sayfalar) {
+    const l = [];
+    for (const s of k.dilekce.sayfalar) { const c = await cevir(s); if (!c.bozuk) l.push(c); }
+    k.dilekce.sayfalar = l;
+    if (!l.length) k.dilekce = null;
+    if (k.dilekce?.asil) { k.dilekce.asilGid = await yaz(k.dilekce.asil); delete k.dilekce.asil; }
   }
   // Uydu görüntüsü okunamazsa kayıp sayılmaz, yeniden indirilir.
   if (k.uydu?.blob) { const { blob, ...c } = k.uydu, gid = await yaz(blob); k.uydu = gid ? { ...c, gid } : null; }
@@ -134,9 +161,16 @@ const yeniEtut = () => ({
   id: crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`, olusturma: new Date().toISOString(),
   afet: '', dilekceTarihi: '', dilekce: null, etutTarihi: gun(), ekip: hafiza.al('ekip', []).filter(a => EKIP_AD.includes(a)),
   konum: null, amb: null, ambKaynak: null, ilce: hafiza.al('ilce', ''), koy: '',
-  binalar: [yeniBina()], not: '', ekNot: '', alanSiniri:[], haritaGorsel:null, fotolar: []
+  binalar: [yeniBina()], not: '', ekNot: '', alanSiniri:[], haritaGorsel:null, fotolar: [], denetlendi: true
 });
 const EKIP_AD = window.EKIP.flatMap(g => g.kisiler);
+// 0.8.3 ve öncesinde dilekçe tek dosyaydı ve okunan metni saklanmıyordu. Asıl dosya PDF ise metin okunurken bütün sayfaları açılır.
+function dilekceYukselt(d) {
+  if (!d || d.sayfalar || !(d.gid || d.onizlemeGid)) return d;
+  const { gid, onizlemeGid, tarihler, yerler, zaman } = d, sayfa = onizlemeGid || gid;
+  return { zaman, tarihler: tarihler || [], yerler: yerler || [], goruntu: null, asilGid: gid && gid !== sayfa ? gid : null, sayfalar: [yeniSayfa(sayfa)] };
+}
+const yeniSayfa = (gid, metin = null) => ({ gid, metin, guven: metin ? 100 : 0, kontrol: false });
 // 0.2.0 ve öncesinde tek kişi vardı ve bina yalnızca konut sayısı tutuyordu.
 function yukselt(k) {
   if (!k) return k;
@@ -148,7 +182,7 @@ function yukselt(k) {
     k.binalar = k.binalar.map((b, i) => ({ yapi: b.yapi, katlar: [{ no: 0, konut: b.konut, kisiler: i === 0 && (k.ad || k.tc) ? [{ ad: k.ad || '', tc: k.tc || '' }] : [] }] }));
     delete k.ad; delete k.tc;
   }
-  k.afet ??= ''; k.dilekceTarihi ??= ''; k.dilekce ??= null; k.etutTarihi ??= gun(new Date(k.olusturma)); k.ekip ??= []; k.not ??= ''; k.ekNot ??= '';
+  k.afet ??= ''; k.dilekceTarihi ??= ''; k.dilekce = dilekceYukselt(k.dilekce) ?? null; k.etutTarihi ??= gun(new Date(k.olusturma)); k.ekip ??= []; k.not ??= ''; k.ekNot ??= '';
   // 0.4.0 ada ve parseli ayrı iki yazı olarak tutuyordu.
   if (typeof k.ada === 'string' || typeof k.parsel === 'string') {
     const ada = k.ada || '', parsel = typeof k.parsel === 'string' ? k.parsel : '';
@@ -380,7 +414,7 @@ function cizUyduResim() {
     const no = ++uyduNo;
     if (uyduUrl) URL.revokeObjectURL(uyduUrl);
     uyduGid = g; uyduUrl = null; $('uyduImg').removeAttribute('src');
-    if (g) gorselOku(g).then(b => { if (no === uyduNo) $('uyduImg').src = uyduUrl = URL.createObjectURL(b); })
+    if (g) gorselOku(g).then(async b => { if (!await uyduMu(b)) throw Error('Uydu görüntüsü yerinde başka görüntü var'); if (no === uyduNo) $('uyduImg').src = uyduUrl = URL.createObjectURL(b); })
       .catch(x => { console.warn(x); if (no === uyduNo && e === k && k.uydu?.gid === g) { k.uydu = null; cizUydu(); } });
   }
   $('uyduKutu').hidden = !g;
@@ -435,7 +469,7 @@ async function cizFoto() {
   $('photoGrid').innerHTML = yeni.map((u, i) => `<div class="photo">${u ? `<img src="${u}" alt="Saha fotoğrafı ${i + 1}">` : '<span class="hint">Bu fotoğraf okunamadı</span>'}<button type="button" data-fsil="${i}" aria-label="Fotoğraf ${i + 1} sil">✕</button></div>`).join('');
 }
 // Başka uygulamadan dönünce iPhone'un düşürdüğü görüntüler kayıttan yeniden açılır.
-document.addEventListener('visibilitychange', () => { if (document.hidden || !e) return; cizFoto(); cizAlan(); dilekceBilgi(); uyduGid = null; cizUyduResim(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden || !e) return; cizFoto(); cizAlan(); dilekceResim(); uyduGid = null; cizUyduResim(); });
 function formAc(k, eski) {
   gpsDur(); sahaDur(); sekme = 'olay'; uyduHata = '';
   e = yukselt(k); kayitli = eski; ilkHal = null; delete e._taslak; delete e._kayitli;
@@ -551,10 +585,21 @@ async function raporYap(k){
   if(k.haritaGorsel)haritaGorsel={...k.haritaGorsel,blob:await gorselOku(k.haritaGorsel.gid)};
   if(cizim.length)harita=await CIZIM.birlestir(haritaGorsel.blob,cizim);
   if(!k.haritaGorsel){
+    if(k.uydu?.gid&&!await gorselOku(k.uydu.gid).then(uyduMu).catch(()=>false))k.uydu=null;
     await sureli(uyduAl(k),20000,'Uydu').catch(x=>console.warn(x));
     if(SAHA.kapsar(k.uydu,k))uydu={...k.uydu,blob:await SAHA.raporGorsel(k,{...k.uydu,blob:await gorselOku(k.uydu.gid)})};
   }
-  return {blob:await RAPOR.word({...k,fotolar,haritaGorsel},{harita,roles,tc:$('tcRapor').checked,sketch,uydu}),eksikFoto,eksikGorsel:!uydu&&!k.haritaGorsel};
+  // Dilekçe metni ek olarak girer; güvenilir okunamayan metin yerine sayfanın okunamadığı yazılır.
+  let dilekce=null,eksikDilekce=0;const tc=$('tcRapor').checked;
+  if(k.dilekce){
+    dilekce=[];const gorsel=goruntuGirer(k.dilekce);
+    for(const s of k.dilekce.sayfalar){
+      const metin=DILEKCE.guvenilir(s)?(tc?s.metin.trim():DILEKCE.gizle(s.metin.trim())):'',blob=gorsel?await gorselOku(s.gid).catch(x=>{console.warn(x);return null;}):null;
+      if(!metin&&!blob)eksikDilekce++;
+      dilekce.push({metin,kontrol:s.kontrol,blob});
+    }
+  }
+  return {blob:await RAPOR.word({...k,fotolar,haritaGorsel},{harita,roles,tc,sketch,uydu,dilekce}),eksikFoto,eksikDilekce,eksikGorsel:!uydu&&!k.haritaGorsel};
 }
 let raporSuruyor=false;
 $('wordBtn').onclick=async ()=>{
@@ -562,6 +607,7 @@ $('wordBtn').onclick=async ()=>{
   const k=e,b=$('wordBtn'),yazi=b.textContent;raporSuruyor=true;b.disabled=true;b.textContent='Rapor hazırlanıyor…';
   try{
     await sureli(fotoKuyruk,30000,'Fotoğraf').catch(x=>console.warn(x));
+    if(k.dilekce?.sayfalar.some(s=>s.metin===null))await sureli(dilekceKuyruk,60000,'Dilekçe').catch(x=>console.warn(x));
     // Kayıt gecikse de rapor ekrandaki bilgilerle hazırlanır.
     await sureli((async()=>taslagiSakla())(),5000,'Taslak').catch(x=>console.warn(x));
     let r;
@@ -571,7 +617,7 @@ $('wordBtn').onclick=async ()=>{
       r=await sureli(raporYap(k),60000,'Rapor');
     }
     if(e!==k)return;
-    dosyaHazir(r.blob,raporAd(k,'docx'),'Word raporu hazır',(r.eksikFoto?r.eksikFoto+' fotoğraf okunamadı ve rapora girmedi. ':'')+(r.eksikGorsel?'Uydu görüntüsü eklenemedi. '+(k.konum?'İnternet varken yeniden oluştur.':'Önce konum al.'):''));
+    dosyaHazir(r.blob,raporAd(k,'docx'),'Word raporu hazır',(r.eksikFoto?r.eksikFoto+' fotoğraf okunamadı ve rapora girmedi. ':'')+(r.eksikDilekce?'Dilekçenin '+r.eksikDilekce+' sayfasının ne metni ne görüntüsü rapora girdi. ':'')+(r.eksikGorsel?'Uydu görüntüsü eklenemedi. '+(k.konum?'İnternet varken yeniden oluştur.':'Önce konum al.'):''));
   }catch(x){console.error(x);toast('Rapor oluşturulamadı: '+(x?.message||'bilinmeyen hata'));}
   finally{raporSuruyor=false;b.disabled=false;b.textContent=yazi;}
 };
@@ -636,51 +682,148 @@ $('elleKonum').onsubmit = ev => {
 };
 
 // --- Dilekçe: telefonda okunur, tarih ve mahalle önerilir ---
-let dilekceUrl = null, dilekceNo = 0;
+// Dilekçe birden çok fotoğraf veya PDF sayfasından oluşabilir. Her sayfanın görüntüsü, metni ve okuma güveni ayrı durur.
+const DILEKCE_SAYFA = 10;
+let dilekceUrl = [], dilekceNo = 0, okunan = null, dilekceKuyruk = Promise.resolve();
 const dilekceMesaj = m => { $('dilekceDurum').textContent = m; };
-function cizDilekce() {
-  if (dilekceUrl) URL.revokeObjectURL(dilekceUrl);
-  dilekceUrl = null; ++dilekceNo; dilekceMesaj(''); dilekceBilgi();
-}
+const sayfaBul = gid => e?.dilekce?.sayfalar.find(s => s.gid === gid);
+const sayfaKutu = gid => $('dilekceSayfalar').querySelector(`[data-dsayfa="${gid}"]`);
+const goruntuGirer = d => d.goruntu ?? d.sayfalar.some(s => !DILEKCE.guvenilir(s));
+function cizDilekce() { dilekceMesaj(''); dilekceBilgi(); dilekceSayfalar(); }
 function dilekceBilgi() {
   const d = e.dilekce, kap = $('dilekceBilgi');
-  if (dilekceUrl) URL.revokeObjectURL(dilekceUrl); dilekceUrl = null;
   if (!d) return kap.replaceChildren();
   const tarih = (d.tarihler || []).filter(t => t !== e.dilekceTarihi), yer = (d.yerler || []).filter(y => y.ilce !== e.ilce || y.koy !== e.koy);
   kap.innerHTML = (tarih.length ? `<div class="label">Dilekçedeki ${e.dilekceTarihi ? 'diğer ' : ''}tarihler</div><div class="chips">${tarih.slice(0, 4).map(t => `<button type="button" class="chip" data-dtarih="${t}">${gunYaz(t)}</button>`).join('')}</div>` : '') +
-    (yer.length ? `<div class="label">Dilekçedeki yer bunlardan biri mi?</div><div class="chips">${yer.map(y => `<button type="button" class="chip" data-dyer="${esc(y.koy)}" data-dilce="${esc(y.ilce)}">${esc(y.koy)}, ${esc(y.ilce)}</button>`).join('')}</div>` : '') +
-    `<details><summary>Dilekçeyi göster</summary>${d.onizlemeGid ? '<img alt="Dilekçe">' : '<p class="hint">Bu PDF önizlenemiyor.</p>'}<button type="button" class="btn ghost small" data-dsil="1">Dilekçeyi kaldır</button></details>`;
-  const img = kap.querySelector('details img');
-  if (img) gorselOku(d.onizlemeGid).then(b => { if (!img.isConnected) return; if (dilekceUrl) URL.revokeObjectURL(dilekceUrl); img.src = dilekceUrl = URL.createObjectURL(b); }).catch(x => { console.warn(x); img.alt = 'Dilekçe görüntüsü okunamadı'; });
+    (yer.length ? `<div class="label">Dilekçedeki yer bunlardan biri mi?</div><div class="chips">${yer.map(y => `<button type="button" class="chip" data-dyer="${esc(y.koy)}" data-dilce="${esc(y.ilce)}">${esc(y.koy)}, ${esc(y.ilce)}</button>`).join('')}</div>` : '');
+}
+function dilekceSayfalar() {
+  $('dilekceSayfalar').innerHTML = (e.dilekce?.sayfalar || []).map((s, i) => `<div class="dsayfa" data-dsayfa="${esc(s.gid)}">
+    <div class="row"><b>Dilekçe, ${i + 1}. sayfa</b><div>${i ? `<button type="button" class="btn ghost small" data-dyukari="${esc(s.gid)}" aria-label="${i + 1}. sayfayı öne al">Öne al</button>` : ''}<button type="button" class="btn ghost small" data-dsil="${esc(s.gid)}" aria-label="${i + 1}. sayfayı kaldır">Kaldır</button></div></div>
+    <p class="hint" role="status"></p>
+    <button type="button" class="btn secondary small" data-doku="${esc(s.gid)}">Metni oku</button>
+    <details><summary>Sayfayı göster</summary><img alt="Dilekçe, ${i + 1}. sayfa"></details>
+    <label>Okunan metin<textarea rows="6" data-dmetin="${esc(s.gid)}" placeholder="Metin okunamadıysa yaz ya da klavyenin mikrofonuyla söyle"></textarea></label>
+    <label class="tc-opsiyon"><input type="checkbox" data-dkontrol="${esc(s.gid)}"> Sayfayla karşılaştırdım, metin doğru</label></div>`).join('');
+  for (const s of e.dilekce?.sayfalar || []) { sayfaKutu(s.gid).querySelector('textarea').value = s.metin || ''; sayfaDurum(s); }
+  dilekceResim(); dilekceRapor();
+}
+// Yazarken klavye kapanmasın diye sayfa yeniden çizilmez, yalnız durumu değişir.
+function sayfaDurum(s, yuzde) {
+  const kap = sayfaKutu(s.gid);
+  if (!kap) return;
+  const okunuyor = okunan === s.gid, p = kap.querySelector('p');
+  p.textContent = okunuyor ? `Okunuyor… %${yuzde || 0}` : s.kontrol && s.metin?.trim() ? 'Metin kontrol edildi.' : s.metin === null ? 'Metin henüz okunmadı.' :
+    DILEKCE.guvenilir(s) ? 'Metin telefonda okundu. Okuma hatası olabilir, sayfayla karşılaştır.' : 'Yazı güvenilir okunamadı, el yazısı olabilir. Metni düzeltip alttaki kutuyu işaretlemezsen rapora girmez.';
+  p.className = 'hint' + (okunuyor || s.metin === null || DILEKCE.guvenilir(s) ? '' : ' bad');
+  kap.querySelector('[data-doku]').hidden = okunuyor || !!s.metin?.trim();
+  kap.querySelector('textarea').readOnly = okunuyor;
+  kap.querySelector('[data-dkontrol]').checked = s.kontrol;
+}
+function dilekceRapor() {
+  const d = e.dilekce; $('dilekceRapor').hidden = !d;
+  if (!d) return;
+  const g = goruntuGirer(d), n = d.sayfalar.filter(s => !DILEKCE.guvenilir(s)).length;
+  $('dilekceGoruntu').checked = g;
+  $('dilekceRaporNot').textContent = 'Dilekçe metni rapora eklenir. ' + ($('tcRapor').checked ? 'T.C. kimlik ve telefon numaraları açık yazılır. ' : 'Metindeki T.C. kimlik ve telefon numaraları gizlenir, ad ve adres kalır. ') +
+    (g ? 'Sayfa görüntüsünde T.C. kimlik no, telefon ve adres açık görünür.' : n ? `${n} sayfanın metni okunamadı. Görüntü eklenmezse o sayfalar raporda eksik kalır.` : '');
+  $('dilekceRaporNot').className = 'hint' + (g || n || $('tcRapor').checked ? ' bad' : '');
+}
+async function dilekceResim() {
+  const no = ++dilekceNo, yeni = [];
+  for (const s of e?.dilekce?.sayfalar || []) { yeni.push([s.gid, await gorselOku(s.gid).then(b => URL.createObjectURL(b)).catch(x => { console.warn(x); return null; })]); if (no !== dilekceNo) return yeni.forEach(([, u]) => u && URL.revokeObjectURL(u)); }
+  dilekceUrl.forEach(u => u && URL.revokeObjectURL(u)); dilekceUrl = yeni.map(x => x[1]);
+  for (const [gid, url] of yeni) { const img = sayfaKutu(gid)?.querySelector('img'); if (!img) continue; if (url) img.src = url; else img.alt = 'Sayfa görüntüsü okunamadı'; }
 }
 const yerYaz = y => { e.ilce = y.ilce; e.koy = y.koy; hafiza.yaz('ilce', y.ilce); cizYer(); };
-async function dilekceAl(input) {
-  const f = input.files[0], k = e; input.value = '';
-  if (!f || !k) return;
-  if (f.size > 25 * 1024 * 1024) return toast('25 MB altı bir dosya seç.');
-  const no = ++dilekceNo, gecerli = () => e === k && no === dilekceNo;
-  dilekceMesaj('Dilekçe açılıyor…');
-  let h;
-  try { h = await DILEKCE.hazirla(f); } catch (x) { console.error(x); if (gecerli()) dilekceMesaj('Bu dosya açılamadı. Fotoğraf veya PDF seç.'); return; }
-  if (!gecerli()) return;
-  let gid, onizlemeGid = null;
-  try { gid = await gorselYaz(k.id, h.blob); onizlemeGid = h.onizleme === h.blob ? gid : h.onizleme && await gorselYaz(k.id, h.onizleme); }
-  catch (x) { console.error(x); if (gecerli()) dilekceMesaj('Dilekçe kaydedilemedi. Telefonun boş alanını kontrol et.'); return; }
-  if (!gecerli()) return;
-  k.dilekce = { ad: f.name, gid, onizlemeGid, zaman: new Date().toISOString(), tarihler: [], yerler: [] };
-  dilekceBilgi(); taslakYaz(true); dilekceMesaj('Dilekçe okunuyor…');
-  try {
-    const metin = await DILEKCE.oku(h, y => { if (gecerli()) dilekceMesaj(`Dilekçe okunuyor… %${y}`); });
-    if (!gecerli()) return;
-    const t = DILEKCE.tarihler(metin), y = DILEKCE.yer(metin, k.ilce), alinan = [];
-    k.dilekce.tarihler = t; k.dilekce.yerler = y.adaylar;
-    // Elle girilmiş bilgi değiştirilmez; bulunan değer düğme olarak önerilir.
-    if (t[0] && !k.dilekceTarihi) { k.dilekceTarihi = $('dilekceTarihi').value = t[0]; alinan.push(`tarih ${gunYaz(t[0])}`); }
-    if (y.kesin && !k.koy) { yerYaz(y.adaylar[0]); alinan.push(`${k.koy}, ${k.ilce}`); }
-    dilekceMesaj(alinan.length ? `Dilekçeden alındı: ${alinan.join(' · ')}. Kontrol et.` : t.length || y.adaylar.length ? 'Bulunanlar aşağıda, uygun olana dokun.' : 'Tarih ve mahalle okunamadı. El yazısı çoğu zaman okunamaz; elle seç.');
-    dilekceBilgi(); taslakYaz(true);
-  } catch (x) { console.error(x); if (gecerli()) dilekceMesaj('Dilekçe eklendi ama okunamadı. Tarihi ve mahalleyi elle seç.'); }
+// Eklenen sayfalar önce kaydedilir, sonra sırayla okunur; arada başka etüde geçilirse okuma bırakılır.
+const dilekceSirala = f => dilekceKuyruk = dilekceKuyruk.then(f).catch(x => { console.error(x); dilekceMesaj('Dilekçe işlenemedi. Yeniden dene.'); });
+function dilekceAl(input) {
+  const l = [...input.files], k = e; input.value = '';
+  if (l.length && k) dilekceSirala(() => dilekceEkle(k, l));
 }
+async function dilekceEkle(k, dosyalar) {
+  const uyari = [];
+  for (const f of dosyalar) {
+    if (e !== k) return;
+    if (f.size > 25 * 1024 * 1024) { uyari.push('25 MB üstü dosya alınmadı.'); continue; }
+    const yer = DILEKCE_SAYFA - (k.dilekce?.sayfalar.length || 0);
+    if (yer < 1) { uyari.push(`En çok ${DILEKCE_SAYFA} sayfa eklenebilir, kalanı alınmadı.`); break; }
+    dilekceMesaj('Dilekçe açılıyor…');
+    try {
+      const n = await DILEKCE.sayfalar(f, yer, async (blob, metin) => {
+        const gid = await gorselYaz(k.id, blob);
+        if (e !== k) throw Error('Etüt değişti');
+        k.dilekce ??= { zaman: new Date().toISOString(), tarihler: [], yerler: [], goruntu: null, asilGid: null, sayfalar: [] };
+        k.dilekce.sayfalar.push(yeniSayfa(gid, metin));
+        dilekceSayfalar(); taslakYaz(true);
+      });
+      if (n > yer) uyari.push(`En çok ${DILEKCE_SAYFA} sayfa eklenebilir, kalanı alınmadı.`);
+    } catch (x) { console.error(x); uyari.push(x?.name === 'QuotaExceededError' ? 'Telefonda boş yer kalmadığı için sayfa kaydedilemedi.' : 'Bir dosya açılamadı. Fotoğraf veya PDF seç.'); }
+  }
+  if (e === k) await dilekceOku(k, uyari);
+}
+async function dilekceOku(k, uyari = []) {
+  const d = k.dilekce;
+  if (!d) return dilekceMesaj(uyari.join(' '));
+  // Eski sürümde yalnız ilk sayfası gösterilen PDF'in bütün sayfaları açılır.
+  if (d.asilGid) {
+    const asil = await gorselOku(d.asilGid).catch(() => null);
+    if (asil?.type === 'application/pdf') {
+      const l = [];
+      await DILEKCE.sayfalar(asil, DILEKCE_SAYFA, async (blob, metin) => { l.push(yeniSayfa(await gorselYaz(k.id, blob), metin)); });
+      if (e !== k || k.dilekce !== d) return;
+      // Bu arada eklenmiş ya da elle yazılmış sayfalar korunur.
+      d.sayfalar = [...l, ...d.sayfalar.slice(1)];
+    }
+    d.asilGid = null; dilekceSayfalar(); taslakYaz(true);
+  }
+  const bekleyen = d.sayfalar.filter(s => s.metin === null);
+  let hata = false, w = null;
+  if (bekleyen.length) {
+    dilekceMesaj('Dilekçe okunuyor…');
+    try {
+      w = await DILEKCE.okuyucu(y => { const s = sayfaBul(okunan); if (s) sayfaDurum(s, y); });
+      for (const s of bekleyen) {
+        if (e !== k || k.dilekce !== d) return;
+        // Kaldırılan veya bu arada elle yazılan sayfa okunmaz.
+        if (!d.sayfalar.includes(s) || s.metin !== null) continue;
+        okunan = s.gid; sayfaDurum(s);
+        try { Object.assign(s, await w.oku(await gorselOku(s.gid))); }
+        catch (x) { console.error(x); hata = true; }
+        okunan = null;
+        if (e !== k) return;
+        const kutu = sayfaKutu(s.gid); if (kutu) kutu.querySelector('textarea').value = s.metin || '';
+        sayfaDurum(s); dilekceRapor(); taslakYaz(true);
+      }
+    } catch (x) { console.error(x); hata = true; }
+    finally { okunan = null; w?.kapat().catch?.(() => {}); }
+  }
+  if (e !== k || k.dilekce !== d) return;
+  d.sayfalar.forEach(s => sayfaDurum(s));
+  const metin = d.sayfalar.map(s => s.metin || '').join('\n'), t = DILEKCE.tarihler(metin), y = DILEKCE.yer(metin, k.ilce), alinan = [];
+  d.tarihler = t; d.yerler = y.adaylar;
+  // Elle girilmiş bilgi değiştirilmez; bulunan değer düğme olarak önerilir.
+  if (t[0] && !k.dilekceTarihi) { k.dilekceTarihi = $('dilekceTarihi').value = t[0]; alinan.push(`tarih ${gunYaz(t[0])}`); }
+  if (y.kesin && !k.koy) { yerYaz(y.adaylar[0]); alinan.push(`${k.koy}, ${k.ilce}`); }
+  dilekceMesaj([...uyari, hata ? 'Bazı sayfalar okunamadı. "Metni oku" ile yeniden dene ya da metni elle yaz.' :
+    alinan.length ? `Dilekçeden alındı: ${alinan.join(' · ')}. Kontrol et.` : t.length || y.adaylar.length ? 'Bulunanlar aşağıda, uygun olana dokun.' : 'Tarih ve mahalle okunamadı. El yazısı çoğu zaman okunamaz; elle seç.'].join(' '));
+  dilekceBilgi(); taslakYaz(true);
+}
+$('dilekceSayfalar').addEventListener('input', ev => {
+  const s = sayfaBul(ev.target.dataset.dmetin);
+  if (!s) return;
+  s.metin = ev.target.value; s.kontrol &&= !!s.metin.trim(); sayfaDurum(s); dilekceRapor(); taslakYaz();
+});
+$('dilekceSayfalar').addEventListener('change', ev => {
+  const s = sayfaBul(ev.target.dataset.dkontrol);
+  if (!s) return;
+  s.kontrol = ev.target.checked && !!s.metin?.trim();
+  if (ev.target.checked && !s.kontrol) toast('Önce metni yaz.');
+  sayfaDurum(s); dilekceRapor(); taslakYaz();
+});
+$('dilekceGoruntu').onchange = ev => { e.dilekce.goruntu = ev.target.checked; dilekceRapor(); taslakYaz(); };
+$('tcRapor').addEventListener('change', dilekceRapor);
 $('dilekceKamera').onchange = $('dilekceDosya').onchange = ev => dilekceAl(ev.target);
 
 // --- Fotoğraf ---
@@ -767,6 +910,11 @@ async function yedekle(secili) {
   const encode = async k => {
     const fotolar = [];
     for (const f of k.fotolar) { const v = f.bozuk ? (eksik++, null) : await veri(f.gid, f.blob); if (v) fotolar.push({ zaman: f.zaman, veri: v }); }
+    if (k.dilekce?.sayfalar) {
+      const { asilGid, ...d } = k.dilekce, sayfalar = [];
+      for (const s of d.sayfalar) { const v = await ekli(s); if (v) sayfalar.push(v); }
+      return { ...k, uydu: await ekli(k.uydu), haritaGorsel: await ekli(k.haritaGorsel), dilekce: { ...d, sayfalar, asil: asilGid ? await veri(asilGid) : null }, fotolar };
+    }
     const dilekce = await ekli(k.dilekce), on = k.dilekce?.onizlemeGid || k.dilekce?.onizleme;
     if (dilekce) { dilekce.onizleme = !on ? null : on === k.dilekce.gid ? dilekce.veri : await veri(k.dilekce.onizlemeGid, k.dilekce.onizleme); dilekce.onizlemeGid = undefined; }
     return { ...k, uydu: await ekli(k.uydu), haritaGorsel: await ekli(k.haritaGorsel), dilekce, fotolar };
@@ -774,7 +922,7 @@ async function yedekle(secili) {
   const etutler=await Promise.all(tum.map(encode));
   const taslak=await Promise.all(tas.map(async t=>({id:t.id,kayitli:t.kayitli,etut:await encode(t.etut)})));
   const g = new Date(), iki = n => String(n).padStart(2, '0');
-  dosyaHazir(new Blob([JSON.stringify({ tur: 'etut-notlari', surum: 5, etutler, taslaklar: taslak })], { type: 'application/json' }),
+  dosyaHazir(new Blob([JSON.stringify({ tur: 'etut-notlari', surum: 6, etutler, taslaklar: taslak })], { type: 'application/json' }),
     `Etut_Yedek_${g.getFullYear()}-${iki(g.getMonth() + 1)}-${iki(g.getDate())}_${iki(g.getHours())}${iki(g.getMinutes())}.json`,
     `${secili.size} etütlük yedek hazır`, (eksik ? `${eksik} görüntü okunamadı ve yedeğe girmedi. ` : '') + 'Güvenli bir yere kaydet.');
 }
@@ -792,9 +940,11 @@ function yedektenCoz(k) {
   const tarihMi = t => /^\d{4}-\d\d-\d\d$/.test(t);
   for (const a of ['dilekceTarihi', 'etutTarihi']) b[a] = tarihMi(k[a]) ? k[a] : '';
   if (tarihMi(k.afetTarihi)) b.afetTarihi = k.afetTarihi;
-  if (k.dilekce?.veri) {
+  if (k.dilekce?.veri || Array.isArray(k.dilekce?.sayfalar)) {
     const coz = (v, turler) => { const [bas, veri] = v.split(','), tur = bas.match(/^data:([^;]+);base64$/)?.[1]; if (!turler.includes(tur)) throw Error('dilekçe türü'); return new Blob([Uint8Array.from(atob(veri), c => c.charCodeAt(0))], { type: tur }); };
-    b.dilekce = { ad: yazi(k.dilekce.ad), zaman: yazi(k.dilekce.zaman), blob: coz(k.dilekce.veri, ['image/jpeg', 'application/pdf']), onizleme: k.dilekce.onizleme ? coz(k.dilekce.onizleme, ['image/jpeg']) : null,
+    b.dilekce = { zaman: yazi(k.dilekce.zaman), ...(k.dilekce.veri ? { blob: coz(k.dilekce.veri, ['image/jpeg', 'application/pdf']), onizleme: k.dilekce.onizleme ? coz(k.dilekce.onizleme, ['image/jpeg']) : null } : {
+      goruntu: typeof k.dilekce.goruntu === 'boolean' ? k.dilekce.goruntu : null, asil: k.dilekce.asil ? coz(k.dilekce.asil, ['image/jpeg', 'application/pdf']) : null,
+      sayfalar: k.dilekce.sayfalar.map(s => ({ blob: coz(s.veri, ['image/jpeg']), metin: typeof s.metin === 'string' ? s.metin : null, guven: sayi(s.guven) ? s.guven : 0, kontrol: s.kontrol === true })) }),
       tarihler: (k.dilekce.tarihler || []).filter(tarihMi), yerler: (k.dilekce.yerler || []).filter(y => window.KOYLER[y?.ilce]?.includes(y.koy)).map(({ ilce, koy }) => ({ ilce, koy })) };
   }
   b.afet = AFET.includes(k.afet) ? k.afet : '';
@@ -869,7 +1019,12 @@ async function etutAc(id) {
   const k = (await etutleriBirlesik()).find(x => x.id === id);
   if (!k) return;
   const eksik = eskiBicim(k) ? await gorselTasi(k) : 0;
-  if (!eksik) return formAc(k, k._kayitli);
+  if (!eksik) {
+    const ayni = k.denetlendi ? [] : await gorselDenetle(k).catch(x => { console.warn(x); return []; });
+    formAc(k, k._kayitli);
+    if (ayni.length) onay(`Bu etütte ${ayni.join(', ')} aynı görünüyor. Eski sürümde karışmış olabilir; kontrol edip doğrusunu galeriden yeniden ekle.`, 'Tamam', () => {});
+    return;
+  }
   onay(`Bu etütte ${eksik} görüntü şu an okunamıyor. Vazgeçip uygulamayı tamamen kapatıp açarsan düzelebilir. Şimdi açıp değiştirirsen bu görüntüler kaybolur.`, 'Yine de aç', () => formAc(k, k._kayitli));
 }
 let onayla = null;
@@ -893,7 +1048,12 @@ document.addEventListener('click', ev => {
   }
   if (d.dtarih) { e.dilekceTarihi = $('dilekceTarihi').value = d.dtarih; dilekceBilgi(); return taslakYaz(); }
   if (d.dyer) { yerYaz({ ilce: d.dilce, koy: d.dyer }); dilekceBilgi(); return taslakYaz(); }
-  if (d.dsil) return onay('Dilekçe dosyası bu etütten kaldırılsın mı? Tarih ve mahalle kalır.', 'Kaldır', () => { e.dilekce = null; cizDilekce(); taslakYaz(true); });
+  if (d.doku) { const k = e, s = sayfaBul(d.doku); if (!s) return; if (!s.metin?.trim()) s.metin = null; b.hidden = true; return dilekceSirala(() => e === k ? dilekceOku(k) : null); }
+  if (d.dyukari) { const l = e.dilekce.sayfalar, i = l.findIndex(s => s.gid === d.dyukari); if (i > 0) l.splice(i - 1, 0, ...l.splice(i, 1)); dilekceSayfalar(); return taslakYaz(true); }
+  if (d.dsil) return onay(`Dilekçenin ${e.dilekce.sayfalar.findIndex(s => s.gid === d.dsil) + 1}. sayfası ve metni kaldırılsın mı? Tarih ve mahalle kalır.`, 'Kaldır', () => {
+    const k = e.dilekce; k.sayfalar = k.sayfalar.filter(s => s.gid !== d.dsil); if (!k.sayfalar.length) e.dilekce = null;
+    dilekceBilgi(); dilekceSayfalar(); taslakYaz(true);
+  });
   if (d.fsil) { e.fotolar.splice(+d.fsil, 1); cizFoto(); return taslakYaz(); }
   if (d.tab) return sekmeAc(d.tab);
   if (d.afet) { e.afet = e.afet === d.afet ? '' : d.afet; cizOlay(); taslakYaz(); return odak(b); }
