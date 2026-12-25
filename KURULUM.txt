@@ -1,11 +1,15 @@
-ETÜT NOTLARI v0.8.1 - KURULUM / GÜNCELLEME
+ETÜT NOTLARI v0.8.2 - KURULUM / GÜNCELLEME
 
 1. MEVCUT TELEFONDA önce "Yedekle" ile yedeği güvenli konuma alın.
 2. Mevcut GitHub Pages deposunun ana dizinindeki dosyaları bu ZIP'ten çıkan dosyalarla güncelleyin. ZIP'in kendisini yüklemeyin. Başka bir depo/adres kullanırsanız tarayıcının yerel kayıtları otomatik taşınmaz; yedekten almanız gerekir.
 3. Aynı HTTPS adresinde açın; yeni çevrimdışı sürüm indirilir. IndexedDB adı korunmuştur; eski tek taslak kendi etüt kimliğine taşınır. İlk açılışta diğer açık sekmelerin kapatılması gerekebilir.
 4. Yeni etüt kendi taslağını oluşturur. Geri ile çıkınca ayrı saklanır; Kaydet yalnızca o etüdü kaydeder. İlçe seçicisi ve ilçe özetleriyle kayıtları/taslakları filtreleyin.
 
-YENİLİKLER (v0.8.1):
+YENİLİKLER (v0.8.2):
+- Fotoğraf, uydu ve dilekçe görüntüleri iPhone'un okuyamaz hale getirmediği yeni bir biçimde saklanır. Eski kayıtlar ilk açılışta kendiliğinden taşınır; "taşınıyor" yazarken uygulamayı kapatmayın.
+- Okunamayan görüntü raporu veya yedeği durdurmaz, kaç tane olduğu bildirilir.
+
+ÖNCEKİ YENİLİKLER (v0.8.1):
 - Word raporu ve yedek art arda oluşturulabilir. Dosya hazır olunca açılan pencereden "Aç / paylaş" veya "Telefona indir" seçilir.
 - Başka uygulamaya geçip dönünce kopan kayıt bağlantısı kendiliğinden yenilenir.
 

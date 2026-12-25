@@ -41,7 +41,7 @@ const SAHA = (() => {
   // Eldeki görüntü bütün noktaları kenardan pay bırakarak içeriyorsa yeniden indirilmez.
   function kapsar(g, k) {
     const f = plan(k);
-    if (!f || !g?.blob) return false;
+    if (!f || !g?.gid) return false;
     const xy = izdusum(g), p = binalar(k).flatMap(b => [b.q, b.ekip]).filter(Boolean);
     if (!p.length) p.push(k.konum);
     return f.z >= g.z && p.every(q => { const [x, y] = xy(q); return x > 110 && x < W - 110 && y > 110 && y < H - 110; });

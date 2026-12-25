@@ -1,6 +1,6 @@
 // Dosyalardan biri değişince SURUM artırılmalı; telefonlar yeni sürümü o zaman indirir.
 const ONEK = 'etut-notlari-';
-const SURUM = ONEK + 'v0.8.1';
+const SURUM = ONEK + 'v0.8.2';
 const DOSYALAR = ['./', './index.html', './stil.css', './koyler.js', './ekip.js', './amb-verisi.js', './saha-harita.js', './rapor.js', './amb.js', './dilekce.js', './cizim.js', './uygulama.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 // Dilekçe okuma dosyaları büyük ve seyrek değişir; sürüm değişince yeniden indirilmez. Değişirse OKUMA artırılmalı.
 const OKUMA = 'etut-okuma-1';
